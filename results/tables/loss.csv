@@ -1,0 +1,4 @@
+run,loss,best_epoch,val_accuracy,val_loss,train_time_sec
+cross_entropy,cross_entropy,13,0.5184,1.5902,67.8
+mse,mse,20,0.5084,0.3376,69.3
+hinge,hinge,13,0.5038,3.6362,69.7

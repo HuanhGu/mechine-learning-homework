@@ -1,0 +1,56 @@
+{
+  "config": {
+    "hidden_sizes": [
+      256
+    ],
+    "activation": "relu",
+    "dropout": 0.0,
+    "optimizer": "adam",
+    "lr": 0.0001,
+    "momentum": 0.9,
+    "weight_decay": 0.0001,
+    "l1_weight_decay": 0.0,
+    "loss": "cross_entropy",
+    "normalization": "standard",
+    "early_stop_patience": 0,
+    "epochs": 1,
+    "batch_size": 1,
+    "seed": 0,
+    "augment": false,
+    "hflip": true,
+    "max_shift": 4,
+    "lr_schedule": "constant",
+    "lr_min": 0.0
+  },
+  "model_config": {
+    "in_features": 3072,
+    "hidden_sizes": [
+      256
+    ],
+    "num_classes": 10,
+    "activation": "relu",
+    "dropout": 0.0,
+    "weight_decay": 0.0001,
+    "loss": "cross_entropy",
+    "l1_weight_decay": 0.0
+  },
+  "num_parameters": 789258,
+  "best_epoch": 1,
+  "best_val_loss": 1.7383114292144775,
+  "best_val_accuracy": 0.4344,
+  "epochs_run": 1,
+  "early_stopped": false,
+  "train_time_sec": 89.35914484899968,
+  "history": [
+    {
+      "epoch": 1,
+      "lr": 0.0001,
+      "train_loss": 2.067064623369283,
+      "train_accuracy": 0.3816222222222222,
+      "val_loss": 1.7383114292144775,
+      "val_accuracy": 0.4344,
+      "time_sec": 89.35913759499999,
+      "is_best": true
+    }
+  ]
+}

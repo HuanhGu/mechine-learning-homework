@@ -1,0 +1,3 @@
+run,early_stop_patience,epochs,epochs_run,early_stopped,best_epoch,val_accuracy,val_loss,train_time_sec
+fixed_40,0,40,40,False,33,0.5212,2.1262,72.3
+early_stop_p5,5,40,18,True,13,0.5184,1.5902,41.4

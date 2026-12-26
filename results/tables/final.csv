@@ -1,0 +1,2 @@
+hidden_sizes,activation,dropout,weight_decay,optimizer,lr,epochs,augment,params,best_epoch,val_accuracy,val_loss,test_accuracy,test_loss,train_time_sec
+512,relu,0.0,0.0001,adam,0.001,60,True,1578506,57,0.5962,1.1668,0.5985,1.1595,158.0

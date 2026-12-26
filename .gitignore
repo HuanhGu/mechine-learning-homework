@@ -221,3 +221,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ---- CIFAR-10 homework ----
+data/
+checkpoints/
+results/logs/
+results/logs_*

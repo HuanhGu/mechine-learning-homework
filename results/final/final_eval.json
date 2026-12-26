@@ -1,0 +1,38 @@
+{
+  "checkpoint": "checkpoints/final_model.npz",
+  "config": {
+    "hidden_sizes": [
+      512
+    ],
+    "activation": "relu",
+    "dropout": 0.0,
+    "optimizer": "adam",
+    "lr": 0.001,
+    "momentum": 0.9,
+    "weight_decay": 0.0001,
+    "epochs": 60,
+    "batch_size": 128,
+    "seed": 0,
+    "augment": true,
+    "hflip": true,
+    "max_shift": 4,
+    "lr_schedule": "cosine",
+    "lr_min": 0.0
+  },
+  "val_accuracy": 0.5962,
+  "val_loss": 1.1668433740615844,
+  "test_accuracy": 0.5985,
+  "test_loss": 1.1595317672729493,
+  "per_class_accuracy": {
+    "airplane": 0.652,
+    "automobile": 0.657,
+    "bird": 0.448,
+    "cat": 0.422,
+    "deer": 0.521,
+    "dog": 0.478,
+    "frog": 0.728,
+    "horse": 0.664,
+    "ship": 0.762,
+    "truck": 0.653
+  }
+}

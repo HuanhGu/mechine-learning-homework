@@ -1,0 +1,4 @@
+run,activation,params,best_epoch,val_accuracy,val_loss,train_time_sec
+relu,relu,789258,13,0.5184,1.5902,60.2
+tanh,tanh,789258,9,0.4366,1.6574,30.4
+sigmoid,sigmoid,789258,15,0.4646,1.5949,30.4
