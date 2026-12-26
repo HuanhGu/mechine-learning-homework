@@ -30,7 +30,6 @@ def main() -> None:
         in_features=3072,
         hidden_sizes=config["hidden_sizes"],
         num_classes=10,
-        activation=config["activation"],
         dropout=config.get("dropout", 0.0),
         seed=config["seed"],
         weight_decay=config["weight_decay"],

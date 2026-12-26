@@ -1,7 +1,0 @@
-run,augment,dropout,weight_decay,lr_schedule,best_epoch,val_accuracy,val_loss,train_time_sec
-no_aug_const,False,0.0,0.0001,constant,13,0.5202,1.6363,140.5
-no_aug_cosine,False,0.0,0.0001,cosine,19,0.5464,1.492,112.0
-aug_const,True,0.0,0.0001,constant,20,0.5022,1.4286,184.3
-aug_d0_cosine,True,0.0,0.0001,cosine,19,0.5682,1.2585,81.6
-aug_d02_cosine,True,0.2,0.0001,cosine,18,0.549,1.2969,81.8
-aug_d03_cosine,True,0.3,0.0001,cosine,19,0.538,1.3194,184.6

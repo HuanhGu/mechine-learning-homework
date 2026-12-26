@@ -1,8 +1,4 @@
-run,optimizer,lr,momentum,best_epoch,val_accuracy,val_loss,train_time_sec
-sgd,sgd,0.02,,19,0.5178,1.4825,34.6
-momentum,momentum,0.02,,15,0.4994,1.8213,37.0
-nesterov,nesterov,0.02,,19,0.5046,2.0314,38.8
-rmsprop,rmsprop,0.0001,,19,0.5264,1.4325,43.6
-adam,adam,0.0003,,10,0.519,1.458,20.2
-adagrad,adagrad,0.03,,20,0.5156,1.5984,20.6
-adamax,adamax,0.003,,10,0.514,1.5042,22.3
+run,optimizer,lr,best_epoch,val_accuracy,val_loss,train_time_sec
+sgd,sgd,0.02,19,0.5178,1.4825,34.6
+momentum,momentum,0.02,15,0.4994,1.8213,37.0
+adam,adam,0.0003,10,0.519,1.458,20.2

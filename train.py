@@ -2,9 +2,9 @@
 """Train a NumPy MLP on CIFAR-10.
 
 Examples:
-    python train.py --hidden 512,256 --optimizer adam --lr 1e-3 --epochs 40
-    python train.py --hidden 1024,512 --optimizer adam --lr 1e-3 \
-        --dropout 0.2 --augment --lr-schedule cosine --epochs 80 \
+    python train.py --hidden 512 --optimizer adam --lr 1e-3 --epochs 20
+    python train.py --hidden 512 --optimizer adam --lr 1e-3 \
+        --augment --lr-schedule cosine --epochs 60 \
         --evaluate-test --save-checkpoint checkpoints/final_model.npz
 """
 
@@ -38,23 +38,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--val-size", type=int, default=5000)
     parser.add_argument("--split-seed", type=int, default=42)
     parser.add_argument("--hidden", type=parse_hidden, default=DEFAULT_CONFIG["hidden_sizes"])
-    parser.add_argument(
-        "--activation",
-        choices=["relu", "tanh", "sigmoid"],
-        default=DEFAULT_CONFIG["activation"],
-    )
     parser.add_argument("--dropout", type=float, default=DEFAULT_CONFIG["dropout"])
     parser.add_argument(
         "--optimizer",
-        choices=[
-            "sgd",
-            "momentum",
-            "nesterov",
-            "rmsprop",
-            "adam",
-            "adagrad",
-            "adamax",
-        ],
+        choices=["sgd", "momentum", "adam"],
         default=DEFAULT_CONFIG["optimizer"],
     )
     parser.add_argument("--lr", type=float, default=DEFAULT_CONFIG["lr"])
@@ -70,7 +57,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--loss",
-        choices=["cross_entropy", "mse", "hinge"],
+        choices=["cross_entropy", "mse"],
         default=DEFAULT_CONFIG["loss"],
     )
     parser.add_argument(
@@ -112,7 +99,6 @@ def main() -> None:
     args = build_parser().parse_args()
     config = {
         "hidden_sizes": args.hidden,
-        "activation": args.activation,
         "dropout": args.dropout,
         "optimizer": args.optimizer,
         "lr": args.lr,

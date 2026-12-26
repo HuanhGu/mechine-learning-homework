@@ -1,7 +1,4 @@
-run,augment,dropout,weight_decay,lr_schedule,best_epoch,val_accuracy,val_loss,train_time_sec
-no_augment_d0,False,0.0,0.0001,constant,13,0.5202,1.6363,140.5
-no_augment_d03,False,0.3,0.0001,constant,18,0.5134,1.4614,178.1
-flip_shift4_d0,True,0.0,0.0001,constant,20,0.5022,1.4286,184.3
-flip_shift4_d03,True,0.3,0.0001,constant,15,0.469,1.5155,184.1
-flip_shift4_d03_wd1e-3,True,0.3,0.001,constant,15,0.4478,1.5645,185.1
-flip_shift4_d03_cosine,True,0.3,0.0001,cosine,19,0.538,1.3194,184.6
+run,augment,lr_schedule,best_epoch,val_accuracy,val_loss,train_time_sec
+baseline,False,constant,13,0.5202,1.6363,140.5
+cosine,False,cosine,19,0.5464,1.492,112.0
+aug_cosine,True,cosine,19,0.5682,1.2585,81.6

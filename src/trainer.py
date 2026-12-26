@@ -16,7 +16,6 @@ from .utils import save_checkpoint, save_json, to_jsonable
 
 DEFAULT_CONFIG: dict[str, Any] = {
     "hidden_sizes": [512],
-    "activation": "relu",
     "dropout": 0.0,
     "optimizer": "adam",
     "lr": 1e-3,
@@ -67,7 +66,6 @@ def build_model(config: dict[str, Any], seed: int | None = None) -> MLP:
         in_features=3072,
         hidden_sizes=config["hidden_sizes"],
         num_classes=10,
-        activation=config["activation"],
         dropout=config.get("dropout", 0.0),
         seed=config["seed"] if seed is None else seed,
         weight_decay=config["weight_decay"],
@@ -88,15 +86,7 @@ def train_model(
 ) -> tuple[MLP, dict[str, Any]]:
     """Train an MLP, select the checkpoint with best validation accuracy."""
     cfg = merge_config(config)
-    if cfg["optimizer"] not in {
-        "sgd",
-        "momentum",
-        "nesterov",
-        "rmsprop",
-        "adam",
-        "adagrad",
-        "adamax",
-    }:
+    if cfg["optimizer"] not in {"sgd", "momentum", "adam"}:
         raise ValueError(f"Unknown optimizer '{cfg['optimizer']}'")
     if cfg["epochs"] <= 0:
         raise ValueError("epochs must be positive")
@@ -127,7 +117,7 @@ def train_model(
     if verbose:
         print(
             f"Training {cfg['optimizer']} | hidden={cfg['hidden_sizes']} "
-            f"act={cfg['activation']} loss={cfg['loss']} "
+            f"loss={cfg['loss']} "
             f"dropout={cfg['dropout']} wd={cfg['weight_decay']} lr={cfg['lr']} "
             f"epochs={cfg['epochs']} batch={cfg['batch_size']} "
             f"params={model.num_parameters():,}"
@@ -169,7 +159,7 @@ def train_model(
 
         train_loss = train_loss_sum / n_train
         train_acc = train_correct / n_train
-        val_metrics = model.evaluate(x_val, y_val, weight_decay=float(cfg["weight_decay"]))
+        val_metrics = model.evaluate(x_val, y_val)
         val_loss = float(val_metrics["loss"])
         val_acc = float(val_metrics["accuracy"])
 
@@ -237,9 +227,7 @@ def train_model(
     }
 
     if evaluate_test:
-        test_metrics = model.evaluate(
-            data["x_test"], data["y_test"], weight_decay=float(cfg["weight_decay"])
-        )
+        test_metrics = model.evaluate(data["x_test"], data["y_test"])
         result["test_loss"] = float(test_metrics["loss"])
         result["test_accuracy"] = float(test_metrics["accuracy"])
 
