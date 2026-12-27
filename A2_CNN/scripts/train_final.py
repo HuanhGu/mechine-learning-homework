@@ -29,12 +29,8 @@ def final_config(seed: int, epochs: int) -> dict:
         # of this assignment and leaves room for multi-seed ensemble training.
         "arch": "resnet18_w32",
         "kernel_size": 3,
-        "channels": (32, 64, 128),
-        "blocks_per_stage": 2,
         "norm": "batch",
         "dropout": 0.0,
-        "resnet_width": None,
-        "resnet_blocks": None,
         "optimizer": "sgd",
         "lr": 0.1,
         "momentum": 0.9,
@@ -50,8 +46,6 @@ def final_config(seed: int, epochs: int) -> dict:
         "lr_schedule": "cosine",
         "lr_min": 0.0,
         "warmup_epochs": 2,
-        "early_stop_patience": 0,
-        "grad_clip": 0.0,
         "num_workers": 4,
         "device": "auto",
     }

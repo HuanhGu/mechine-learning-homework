@@ -19,34 +19,27 @@ ROOT = Path(__file__).resolve().parents[1]
 TRAIN_SCRIPT = ROOT / "train.py"
 
 BASE_CONFIG: dict[str, Any] = {
-    "arch": "simplecnn",
+    "arch": "resnet18_w32",
     "kernel_size": 3,
-    "channels": [32, 64, 128],
-    "blocks_per_stage": 2,
     "norm": "batch",
     "dropout": 0.0,
-    "resnet_width": None,
-    "resnet_blocks": None,
-    "optimizer": "adam",
+    "optimizer": "adamw",
     "lr": 1e-3,
     "momentum": 0.9,
     "nesterov": True,
-    "weight_decay": 1e-4,
+    "weight_decay": 5e-4,
     "label_smoothing": 0.0,
     "mixup_alpha": 0.0,
-    "epochs": 20,
+    "epochs": 15,
     "batch_size": 128,
     "seed": 0,
     "augment": "basic",
     "cutout_size": 16,
-    "lr_schedule": "constant",
+    "lr_schedule": "cosine",
     "lr_min": 0.0,
     "warmup_epochs": 0,
-    "early_stop_patience": 0,
-    "grad_clip": 0.0,
     "num_workers": 4,
 }
-
 
 def make_config(**overrides: Any) -> dict[str, Any]:
     config = dict(BASE_CONFIG)
@@ -61,70 +54,44 @@ def run(name: str, checkpoint: str | None = None, **overrides: Any) -> tuple[str
 def define_studies() -> dict[str, list[tuple[str, dict[str, Any], str | None]]]:
     """Return study name -> list of (run name, config, checkpoint path)."""
     return {
-        # Depth / architecture comparison: deeper CNNs and residual networks.
+        # ResNet width comparison.
         "architecture": [
-            run("simplecnn_1block", arch="simplecnn", blocks_per_stage=1,
-                optimizer="adamw", lr=1e-3, weight_decay=5e-4,
-                lr_schedule="cosine", epochs=20),
-            run("simplecnn_2block", arch="simplecnn", blocks_per_stage=2,
-                optimizer="adamw", lr=1e-3, weight_decay=5e-4,
-                lr_schedule="cosine", epochs=20),
-            run("resnet18_w32", arch="resnet18_w32",
-                optimizer="adamw", lr=1e-3, weight_decay=5e-4,
-                lr_schedule="cosine", epochs=20),
-            run("resnet18", arch="resnet18",
-                optimizer="adamw", lr=1e-3, weight_decay=5e-4,
-                lr_schedule="cosine", epochs=20),
+            run("resnet18_w32", arch="resnet18_w32", epochs=20),
+            run("resnet18", arch="resnet18", epochs=20),
         ],
         # Normalization layer ablation.
         "normalization": [
-            run("batch", norm="batch", dropout=0.2),
-            run("group", norm="group", dropout=0.2),
-            run("layer", norm="layer", dropout=0.2),
-            run("none", norm="none", dropout=0.2),
+            run("batch", norm="batch"),
+            run("group", norm="group"),
+            run("layer", norm="layer"),
+            run("none", norm="none"),
         ],
         # Dropout ablation without augmentation to expose overfitting.
         "dropout": [
-            run("dropout_0.0", dropout=0.0, augment="none", epochs=35),
-            run("dropout_0.2", dropout=0.2, augment="none", epochs=35),
-            run("dropout_0.4", dropout=0.4, augment="none", epochs=35),
+            run("dropout_0.0", dropout=0.0, augment="none", epochs=25),
+            run("dropout_0.2", dropout=0.2, augment="none", epochs=25),
+            run("dropout_0.4", dropout=0.4, augment="none", epochs=25),
         ],
         # Bonus 2: kernel size comparison (checkpoints saved for visualization).
         "kernel_size": [
-            run("k1", kernel_size=1, dropout=0.2, epochs=25,
-                checkpoint="checkpoints/kernel_k1.pt"),
-            run("k3", kernel_size=3, dropout=0.2, epochs=25,
-                checkpoint="checkpoints/kernel_k3.pt"),
-            run("k5", kernel_size=5, dropout=0.2, epochs=25,
-                checkpoint="checkpoints/kernel_k5.pt"),
-            run("k7", kernel_size=7, dropout=0.2, epochs=25,
-                checkpoint="checkpoints/kernel_k7.pt"),
+            run("k1", kernel_size=1, checkpoint="checkpoints/kernel_k1.pt"),
+            run("k3", kernel_size=3, checkpoint="checkpoints/kernel_k3.pt"),
+            run("k5", kernel_size=5, checkpoint="checkpoints/kernel_k5.pt"),
+            run("k7", kernel_size=7, checkpoint="checkpoints/kernel_k7.pt"),
         ],
         # Augmentation / regularization (Bonus 1 & 3).
-        # No dropout here so that the effect of data augmentation is isolated.
         "augmentation": [
-            run("none", augment="none", dropout=0.0,
-                optimizer="adamw", lr=1e-3, weight_decay=5e-4,
-                lr_schedule="cosine", epochs=30,
+            run("none", augment="none", epochs=18,
                 checkpoint="checkpoints/aug_none.pt"),
-            run("basic", augment="basic", dropout=0.0,
-                optimizer="adamw", lr=1e-3, weight_decay=5e-4,
-                lr_schedule="cosine", epochs=30),
-            run("cutout", augment="cutout", dropout=0.0,
-                optimizer="adamw", lr=1e-3, weight_decay=5e-4,
-                lr_schedule="cosine", epochs=30,
+            run("basic", augment="basic", epochs=18),
+            run("cutout", augment="cutout", epochs=18,
                 checkpoint="checkpoints/aug_cutout.pt"),
-            run("cutout_ls", augment="cutout", dropout=0.0,
-                optimizer="adamw", lr=1e-3, weight_decay=5e-4,
-                label_smoothing=0.1, lr_schedule="cosine", epochs=30,
-                checkpoint="checkpoints/aug_cutout_ls.pt"),
-            run("mixup", augment="basic", dropout=0.0,
-                optimizer="adamw", lr=1e-3, weight_decay=5e-4,
-                mixup_alpha=0.2, lr_schedule="cosine", epochs=30,
+            run("mixup", augment="basic", mixup_alpha=0.2, epochs=18,
                 checkpoint="checkpoints/aug_mixup.pt"),
+            run("mixup_ls", augment="basic", mixup_alpha=0.2,
+                label_smoothing=0.1, epochs=18),
         ],
     }
-
 
 def build_command(
     config: dict[str, Any],
@@ -136,8 +103,6 @@ def build_command(
         str(TRAIN_SCRIPT),
         "--arch", str(config["arch"]),
         "--kernel-size", str(config["kernel_size"]),
-        "--channels", ",".join(str(c) for c in config["channels"]),
-        "--blocks-per-stage", str(config["blocks_per_stage"]),
         "--norm", str(config["norm"]),
         "--dropout", str(config["dropout"]),
         "--optimizer", str(config["optimizer"]),
@@ -154,20 +119,11 @@ def build_command(
         "--lr-schedule", str(config["lr_schedule"]),
         "--lr-min", str(config["lr_min"]),
         "--warmup-epochs", str(config["warmup_epochs"]),
-        "--early-stop-patience", str(config["early_stop_patience"]),
-        "--grad-clip", str(config["grad_clip"]),
         "--num-workers", str(config["num_workers"]),
         "--save-result", str(result_path),
         "--log-every", "5",
         "--quiet",
     ]
-    if config.get("resnet_width") is not None:
-        cmd += ["--resnet-width", str(config["resnet_width"])]
-    if config.get("resnet_blocks") is not None:
-        cmd += [
-            "--resnet-blocks",
-            ",".join(str(b) for b in config["resnet_blocks"]),
-        ]
     if not config.get("nesterov", True):
         cmd.append("--no-nesterov")
     if checkpoint_path is not None:

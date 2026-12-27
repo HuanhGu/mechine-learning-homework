@@ -1,5 +1,5 @@
 {
-  "epochs": 15,
+  "epochs": 12,
   "split": {
     "val_size": 5000,
     "split_seed": 42
@@ -16,10 +16,6 @@
       ],
       [
         "sgd",
-        0.05
-      ],
-      [
-        "sgd",
         0.1
       ]
     ],
@@ -29,8 +25,7 @@
     ],
     "weight_decay": [
       0.0001,
-      0.0005,
-      0.001
+      0.0005
     ],
     "kernel_size": [
       3,
@@ -42,14 +37,8 @@
     {
       "name": "baseline",
       "config": {
-        "arch": "simplecnn",
+        "arch": "resnet18_w32",
         "kernel_size": 3,
-        "channels": [
-          32,
-          64,
-          128
-        ],
-        "blocks_per_stage": 2,
         "norm": "batch",
         "dropout": 0.2,
         "optimizer": "adam",
@@ -59,7 +48,7 @@
         "weight_decay": 0.0001,
         "label_smoothing": 0.0,
         "mixup_alpha": 0.0,
-        "epochs": 15,
+        "epochs": 12,
         "batch_size": 128,
         "seed": 0,
         "augment": "basic",
@@ -67,28 +56,20 @@
         "lr_schedule": "cosine",
         "lr_min": 0.0,
         "warmup_epochs": 0,
-        "early_stop_patience": 0,
-        "grad_clip": 0.0,
         "num_workers": 4,
         "device": "auto"
       },
       "result_path": "results/hpo/runs/baseline.json",
-      "best_epoch": 15,
-      "val_accuracy": 0.7642,
-      "val_loss": 0.6585485287642976,
-      "num_parameters": 288746
+      "best_epoch": 12,
+      "val_accuracy": 0.8318,
+      "val_loss": 0.47353168435330406,
+      "num_parameters": 2797610
     },
     {
       "name": "trial_01",
       "config": {
-        "arch": "simplecnn",
+        "arch": "resnet18_w32",
         "kernel_size": 3,
-        "channels": [
-          32,
-          64,
-          128
-        ],
-        "blocks_per_stage": 2,
         "norm": "batch",
         "dropout": 0.0,
         "optimizer": "adam",
@@ -98,7 +79,7 @@
         "weight_decay": 0.0001,
         "label_smoothing": 0.0,
         "mixup_alpha": 0.0,
-        "epochs": 15,
+        "epochs": 12,
         "batch_size": 128,
         "seed": 0,
         "augment": "basic",
@@ -106,28 +87,20 @@
         "lr_schedule": "cosine",
         "lr_min": 0.0,
         "warmup_epochs": 0,
-        "early_stop_patience": 0,
-        "grad_clip": 0.0,
         "num_workers": 4,
         "device": "auto"
       },
       "result_path": "results/hpo/runs/trial_01.json",
-      "best_epoch": 15,
-      "val_accuracy": 0.8506,
-      "val_loss": 0.44460661475428925,
-      "num_parameters": 288746
+      "best_epoch": 11,
+      "val_accuracy": 0.8784,
+      "val_loss": 0.36834837690467537,
+      "num_parameters": 2797610
     },
     {
       "name": "trial_02",
       "config": {
-        "arch": "simplecnn",
+        "arch": "resnet18_w32",
         "kernel_size": 3,
-        "channels": [
-          32,
-          64,
-          128
-        ],
-        "blocks_per_stage": 2,
         "norm": "batch",
         "dropout": 0.0,
         "optimizer": "adamw",
@@ -137,7 +110,7 @@
         "weight_decay": 0.0005,
         "label_smoothing": 0.0,
         "mixup_alpha": 0.0,
-        "epochs": 15,
+        "epochs": 12,
         "batch_size": 128,
         "seed": 0,
         "augment": "basic",
@@ -145,28 +118,20 @@
         "lr_schedule": "cosine",
         "lr_min": 0.0,
         "warmup_epochs": 0,
-        "early_stop_patience": 0,
-        "grad_clip": 0.0,
         "num_workers": 4,
         "device": "auto"
       },
       "result_path": "results/hpo/runs/trial_02.json",
-      "best_epoch": 14,
-      "val_accuracy": 0.851,
-      "val_loss": 0.451357385255217,
-      "num_parameters": 288746
+      "best_epoch": 11,
+      "val_accuracy": 0.8758,
+      "val_loss": 0.37242074047608903,
+      "num_parameters": 2797610
     },
     {
       "name": "trial_03",
       "config": {
-        "arch": "simplecnn",
+        "arch": "resnet18_w32",
         "kernel_size": 3,
-        "channels": [
-          32,
-          64,
-          128
-        ],
-        "blocks_per_stage": 2,
         "norm": "batch",
         "dropout": 0.2,
         "optimizer": "adamw",
@@ -176,7 +141,7 @@
         "weight_decay": 0.0005,
         "label_smoothing": 0.0,
         "mixup_alpha": 0.0,
-        "epochs": 15,
+        "epochs": 12,
         "batch_size": 128,
         "seed": 0,
         "augment": "basic",
@@ -184,28 +149,20 @@
         "lr_schedule": "cosine",
         "lr_min": 0.0,
         "warmup_epochs": 0,
-        "early_stop_patience": 0,
-        "grad_clip": 0.0,
         "num_workers": 4,
         "device": "auto"
       },
       "result_path": "results/hpo/runs/trial_03.json",
-      "best_epoch": 15,
-      "val_accuracy": 0.7564,
-      "val_loss": 0.6804266113278286,
-      "num_parameters": 288746
+      "best_epoch": 12,
+      "val_accuracy": 0.8254,
+      "val_loss": 0.49833686295960816,
+      "num_parameters": 2797610
     },
     {
       "name": "trial_04",
       "config": {
-        "arch": "simplecnn",
+        "arch": "resnet18_w32",
         "kernel_size": 5,
-        "channels": [
-          32,
-          64,
-          128
-        ],
-        "blocks_per_stage": 2,
         "norm": "batch",
         "dropout": 0.0,
         "optimizer": "adamw",
@@ -215,7 +172,7 @@
         "weight_decay": 0.0005,
         "label_smoothing": 0.0,
         "mixup_alpha": 0.0,
-        "epochs": 15,
+        "epochs": 12,
         "batch_size": 128,
         "seed": 0,
         "augment": "basic",
@@ -223,106 +180,20 @@
         "lr_schedule": "cosine",
         "lr_min": 0.0,
         "warmup_epochs": 0,
-        "early_stop_patience": 0,
-        "grad_clip": 0.0,
         "num_workers": 4,
         "device": "auto"
       },
       "result_path": "results/hpo/runs/trial_04.json",
-      "best_epoch": 14,
-      "val_accuracy": 0.8686,
-      "val_loss": 0.39148042071252953,
-      "num_parameters": 798186
+      "best_epoch": 12,
+      "val_accuracy": 0.8732,
+      "val_loss": 0.38013344888145034,
+      "num_parameters": 7681578
     },
     {
       "name": "trial_05",
       "config": {
-        "arch": "simplecnn",
-        "kernel_size": 5,
-        "channels": [
-          32,
-          64,
-          128
-        ],
-        "blocks_per_stage": 2,
-        "norm": "batch",
-        "dropout": 0.2,
-        "optimizer": "adamw",
-        "lr": 0.001,
-        "momentum": 0.9,
-        "nesterov": true,
-        "weight_decay": 0.001,
-        "label_smoothing": 0.0,
-        "mixup_alpha": 0.0,
-        "epochs": 15,
-        "batch_size": 128,
-        "seed": 0,
-        "augment": "basic",
-        "cutout_size": 16,
-        "lr_schedule": "cosine",
-        "lr_min": 0.0,
-        "warmup_epochs": 0,
-        "early_stop_patience": 0,
-        "grad_clip": 0.0,
-        "num_workers": 4,
-        "device": "auto"
-      },
-      "result_path": "results/hpo/runs/trial_05.json",
-      "best_epoch": 15,
-      "val_accuracy": 0.82,
-      "val_loss": 0.5218623260558148,
-      "num_parameters": 798186
-    },
-    {
-      "name": "trial_06",
-      "config": {
-        "arch": "simplecnn",
+        "arch": "resnet18_w32",
         "kernel_size": 3,
-        "channels": [
-          32,
-          64,
-          128
-        ],
-        "blocks_per_stage": 2,
-        "norm": "batch",
-        "dropout": 0.2,
-        "optimizer": "sgd",
-        "lr": 0.05,
-        "momentum": 0.9,
-        "nesterov": true,
-        "weight_decay": 0.0005,
-        "label_smoothing": 0.0,
-        "mixup_alpha": 0.0,
-        "epochs": 15,
-        "batch_size": 128,
-        "seed": 0,
-        "augment": "basic",
-        "cutout_size": 16,
-        "lr_schedule": "cosine",
-        "lr_min": 0.0,
-        "warmup_epochs": 0,
-        "early_stop_patience": 0,
-        "grad_clip": 0.0,
-        "num_workers": 4,
-        "device": "auto"
-      },
-      "result_path": "results/hpo/runs/trial_06.json",
-      "best_epoch": 14,
-      "val_accuracy": 0.7984,
-      "val_loss": 0.5748704456681196,
-      "num_parameters": 288746
-    },
-    {
-      "name": "trial_07",
-      "config": {
-        "arch": "simplecnn",
-        "kernel_size": 3,
-        "channels": [
-          32,
-          64,
-          128
-        ],
-        "blocks_per_stage": 2,
         "norm": "batch",
         "dropout": 0.0,
         "optimizer": "sgd",
@@ -332,7 +203,7 @@
         "weight_decay": 0.0005,
         "label_smoothing": 0.0,
         "mixup_alpha": 0.0,
-        "epochs": 15,
+        "epochs": 12,
         "batch_size": 128,
         "seed": 0,
         "augment": "basic",
@@ -340,28 +211,20 @@
         "lr_schedule": "cosine",
         "lr_min": 0.0,
         "warmup_epochs": 0,
-        "early_stop_patience": 0,
-        "grad_clip": 0.0,
         "num_workers": 4,
         "device": "auto"
       },
-      "result_path": "results/hpo/runs/trial_07.json",
-      "best_epoch": 14,
-      "val_accuracy": 0.8798,
-      "val_loss": 0.3578341015434925,
-      "num_parameters": 288746
+      "result_path": "results/hpo/runs/trial_05.json",
+      "best_epoch": 12,
+      "val_accuracy": 0.8822,
+      "val_loss": 0.3534671078880087,
+      "num_parameters": 2797610
     }
   ],
-  "best_run": "trial_07",
+  "best_run": "trial_05",
   "best_config": {
-    "arch": "simplecnn",
+    "arch": "resnet18_w32",
     "kernel_size": 3,
-    "channels": [
-      32,
-      64,
-      128
-    ],
-    "blocks_per_stage": 2,
     "norm": "batch",
     "dropout": 0.0,
     "optimizer": "sgd",
@@ -371,7 +234,7 @@
     "weight_decay": 0.0005,
     "label_smoothing": 0.0,
     "mixup_alpha": 0.0,
-    "epochs": 15,
+    "epochs": 12,
     "batch_size": 128,
     "seed": 0,
     "augment": "basic",
@@ -379,11 +242,9 @@
     "lr_schedule": "cosine",
     "lr_min": 0.0,
     "warmup_epochs": 0,
-    "early_stop_patience": 0,
-    "grad_clip": 0.0,
     "num_workers": 4,
     "device": "auto"
   },
-  "best_val_accuracy": 0.8798,
-  "best_val_loss": 0.3578341015434925
+  "best_val_accuracy": 0.8822,
+  "best_val_loss": 0.3534671078880087
 }

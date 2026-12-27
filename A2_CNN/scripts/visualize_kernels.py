@@ -61,9 +61,7 @@ def make_filter_tile(weights: np.ndarray, n_filters: int = 16, grid: int = 4) ->
 
 def get_first_relu_maps(model: torch.nn.Module, x: torch.Tensor) -> np.ndarray:
     """Return the first ReLU feature maps for a batch (B, C, H, W)."""
-    if not hasattr(model, "features"):
-        raise TypeError("expected a SimpleCNN model with a features sequential")
-    target = model.features[2]
+    target = model.relu if hasattr(model, "relu") else model.features[2]
     captured: dict[str, torch.Tensor] = {}
 
     def hook(_module, _inputs, output):
@@ -108,7 +106,7 @@ def main() -> None:
         model.to(device).eval()
         mean = np.asarray(checkpoint["mean"], dtype=np.float32)
         std = np.asarray(checkpoint["std"], dtype=np.float32)
-        first_conv = model.features[0]
+        first_conv = model.conv1 if hasattr(model, "conv1") else model.features[0]
         weights = first_conv.weight.detach().cpu().numpy()
 
         # Activation statistics on 512 test images.
@@ -143,7 +141,6 @@ def main() -> None:
         stats[f"k{k}"] = {
             "kernel_size": k,
             "num_parameters": int(checkpoint.get("num_parameters", 0)),
-            "theoretical_receptive_field": receptive_field(k),
             "activation_mean": activation_mean,
             "activation_std": activation_std,
             "activation_sparsity": sparsity,
@@ -151,7 +148,6 @@ def main() -> None:
         }
         print(
             f"[k={k}] params={stats[f'k{k}']['num_parameters']} "
-            f"RF={stats[f'k{k}']['theoretical_receptive_field']} "
             f"sparsity={sparsity:.3f} val_acc={val_accuracy}"
         )
 

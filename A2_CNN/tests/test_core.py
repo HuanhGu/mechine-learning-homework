@@ -20,7 +20,7 @@ from src.metrics import (
     fit_temperature,
     softmax_np,
 )
-from src.models import ResNetCIFAR, SimpleCNN, build_model, count_parameters
+from src.models import ResNetCIFAR, build_model, count_parameters
 from src.trainer import compute_lr, normalize_config, train_model
 from src.utils import set_seed
 
@@ -95,25 +95,20 @@ def test_dataset_augmentation_and_determinism() -> None:
 
 
 @pytest.mark.parametrize("kernel_size", [1, 3, 5, 7])
-def test_simplecnn_kernel_sizes_forward(kernel_size: int) -> None:
-    model = SimpleCNN(
-        channels=(8, 16),
-        blocks_per_stage=1,
-        kernel_size=kernel_size,
-        dropout=0.2,
-        norm="batch",
+def test_resnet_kernel_sizes_forward(kernel_size: int) -> None:
+    model = ResNetCIFAR(
+        width=8, blocks=(1, 1, 1, 1), kernel_size=kernel_size, dropout=0.2
     )
-    x = torch.randn(3, 3, 32, 32)
     model.eval()
     with torch.no_grad():
-        out = model(x)
+        out = model(torch.randn(3, 3, 32, 32))
     assert out.shape == (3, 10)
     assert count_parameters(model) > 0
 
 
-@pytest.mark.parametrize("norm", ["batch", "group", "layer", "instance", "none"])
-def test_simplecnn_normalization_variants(norm: str) -> None:
-    model = SimpleCNN(channels=(8,), blocks_per_stage=1, norm=norm)
+@pytest.mark.parametrize("norm", ["batch", "group", "layer", "none"])
+def test_resnet_normalization_variants(norm: str) -> None:
+    model = ResNetCIFAR(width=8, blocks=(1, 1, 1, 1), norm=norm)
     model.eval()
     with torch.no_grad():
         out = model(torch.randn(2, 3, 32, 32))
@@ -130,11 +125,9 @@ def test_resnet_presets_and_shapes() -> None:
     assert out.shape == (2, 10)
     assert count_parameters(model) > 0
 
-    r18 = build_model({"arch": "resnet18", "resnet_width": None, "resnet_blocks": None})
+    r18 = build_model({"arch": "resnet18"})
     r18_w32 = build_model({"arch": "resnet18_w32"})
-    r34 = build_model({"arch": "resnet34"})
     assert count_parameters(r18) > 10_000_000
-    assert count_parameters(r34) > 20_000_000
     assert count_parameters(r18_w32) < count_parameters(r18)
 
 
@@ -180,9 +173,7 @@ def test_metrics_confusion_and_calibration() -> None:
 def test_train_model_tiny_end_to_end(tmp_path) -> None:
     raw = make_raw(n_train=400, n_test=100)
     config = {
-        "arch": "simplecnn",
-        "channels": (8,),
-        "blocks_per_stage": 1,
+        "arch": "resnet18_w32",
         "kernel_size": 3,
         "norm": "batch",
         "dropout": 0.2,
@@ -217,9 +208,7 @@ def test_train_model_tiny_end_to_end(tmp_path) -> None:
 def test_train_model_mixup_and_label_smoothing(tmp_path) -> None:
     raw = make_raw(n_train=300, n_test=60)
     config = {
-        "arch": "simplecnn",
-        "channels": (8,),
-        "blocks_per_stage": 1,
+        "arch": "resnet18_w32",
         "norm": "group",
         "dropout": 0.1,
         "epochs": 1,

@@ -181,11 +181,14 @@ def save_training_curves(
         values = np.asarray([entry[metric] for entry in history], dtype=float)
         if percent:
             values = values * 100.0
-        best_idx = int(values.argmax())
+        best_idx = int(values.argmax() if percent else values.argmin())
+        best_value = (
+            f"{values[best_idx]:.2f}%" if percent else f"{values[best_idx]:.2f}"
+        )
         ax.plot(
             epochs,
             values,
-            label=f"{name} (best {values[best_idx]:.2f}%)",
+            label=f"{name} (best {best_value})",
             linewidth=1.6,
         )
     ax.set_xlabel("Epoch")

@@ -1,4 +1,4 @@
-"""Training, validation, early stopping, checkpointing and test evaluation."""
+"""Training, validation, checkpointing and test evaluation."""
 
 from __future__ import annotations
 
@@ -27,14 +27,10 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "data_dir": "data",
     "val_size": 5000,
     "split_seed": 42,
-    "arch": "simplecnn",
+    "arch": "resnet18_w32",
     "kernel_size": 3,
-    "channels": (32, 64, 128),
-    "blocks_per_stage": 2,
     "norm": "batch",
     "dropout": 0.0,
-    "resnet_width": None,
-    "resnet_blocks": None,
     "optimizer": "adam",
     "lr": 1e-3,
     "momentum": 0.9,
@@ -50,8 +46,6 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "lr_schedule": "constant",
     "lr_min": 0.0,
     "warmup_epochs": 0,
-    "early_stop_patience": 0,
-    "grad_clip": 0.0,
     "num_workers": 4,
     "device": "auto",
 }
@@ -60,11 +54,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
 def normalize_config(config: dict[str, Any]) -> dict[str, Any]:
     cfg = dict(DEFAULT_CONFIG)
     cfg.update(config)
-    cfg["channels"] = tuple(int(c) for c in cfg["channels"])
-    if cfg.get("resnet_blocks") is not None:
-        cfg["resnet_blocks"] = tuple(int(b) for b in cfg["resnet_blocks"])
     cfg["kernel_size"] = int(cfg["kernel_size"])
-    cfg["blocks_per_stage"] = int(cfg["blocks_per_stage"])
     cfg["dropout"] = float(cfg["dropout"])
     cfg["lr"] = float(cfg["lr"])
     cfg["weight_decay"] = float(cfg["weight_decay"])
@@ -76,7 +66,6 @@ def normalize_config(config: dict[str, Any]) -> dict[str, Any]:
     cfg["batch_size"] = int(cfg["batch_size"])
     cfg["seed"] = int(cfg["seed"])
     cfg["num_workers"] = int(cfg["num_workers"])
-    cfg["early_stop_patience"] = int(cfg["early_stop_patience"])
     if cfg["augment"] not in {"none", "basic", "cutout"}:
         raise ValueError("augment must be one of none/basic/cutout")
     if cfg["lr_schedule"] not in {"constant", "cosine"}:
@@ -248,8 +237,6 @@ def train_model(
     best_val_loss = float("inf")
     best_epoch = 0
     best_state: dict[str, torch.Tensor] | None = None
-    epochs_without_improve = 0
-    stopped_early = False
     train_start = time.perf_counter()
 
     for epoch in range(cfg["epochs"]):
@@ -295,8 +282,6 @@ def train_model(
                 train_correct += int((predictions == labels).sum().item())
 
             loss.backward()
-            if cfg["grad_clip"] > 0:
-                nn.utils.clip_grad_norm_(model.parameters(), cfg["grad_clip"])
             optimizer.step()
 
             train_loss_sum += float(loss.item()) * batch_size
@@ -320,9 +305,6 @@ def train_model(
                 key: value.detach().cpu().clone()
                 for key, value in model.state_dict().items()
             }
-            epochs_without_improve = 0
-        else:
-            epochs_without_improve += 1
 
         history.append(
             {
@@ -352,18 +334,6 @@ def train_model(
                 f"val_loss={val_loss:.4f} val_acc={val_acc:.4f} "
                 f"({epoch_time:.1f}s)"
             )
-
-        if (
-            cfg["early_stop_patience"] > 0
-            and epochs_without_improve >= cfg["early_stop_patience"]
-        ):
-            stopped_early = True
-            if verbose:
-                print(
-                    f"Early stopping at epoch {epoch + 1} "
-                    f"(no improvement for {cfg['early_stop_patience']} epochs)"
-                )
-            break
 
     train_time = time.perf_counter() - train_start
     if best_state is None:
@@ -397,7 +367,6 @@ def train_model(
         "history": history,
         "best_epoch": best_epoch,
         "epochs_run": len(history),
-        "stopped_early": stopped_early,
         "best_val_accuracy": float(val_detailed["accuracy"]),
         "best_val_loss": float(val_detailed["loss"]),
         "val": val_detailed,

@@ -2,10 +2,10 @@
 """Train a CNN on CIFAR-10 with validation-based model selection.
 
 Examples:
-    python train.py --arch simplecnn --augment basic --epochs 20
-    python train.py --arch resnet18 --optimizer sgd --lr 0.1 \
-        --augment cutout --label-smoothing 0.1 --lr-schedule cosine \
-        --warmup-epochs 2 --epochs 60 --evaluate-test \
+    python train.py --arch resnet18_w32 --augment basic --epochs 15
+    python train.py --arch resnet18_w32 --optimizer sgd --lr 0.1 \
+        --augment basic --mixup-alpha 0.2 --label-smoothing 0.1 \
+        --lr-schedule cosine --warmup-epochs 2 --epochs 35 --evaluate-test \
         --save-checkpoint checkpoints/final.pt --save-result results/final.json
 """
 
@@ -18,16 +18,6 @@ from src.data import CLASS_NAMES
 from src.trainer import DEFAULT_CONFIG, train_model
 
 
-def parse_int_list(value: str) -> list[int]:
-    try:
-        items = [int(part) for part in value.split(",") if part.strip() != ""]
-    except ValueError as exc:
-        raise argparse.ArgumentTypeError("expected comma-separated integers") from exc
-    if not items or any(item <= 0 for item in items):
-        raise argparse.ArgumentTypeError("all values must be positive integers")
-    return items
-
-
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data-dir", default=DEFAULT_CONFIG["data_dir"])
@@ -37,24 +27,16 @@ def build_parser() -> argparse.ArgumentParser:
     model = parser.add_argument_group("model")
     model.add_argument(
         "--arch",
-        choices=["simplecnn", "resnet18", "resnet34", "resnet18_w32", "resnet34_w32"],
+        choices=["resnet18", "resnet18_w32"],
         default=DEFAULT_CONFIG["arch"],
     )
     model.add_argument("--kernel-size", type=int, default=DEFAULT_CONFIG["kernel_size"])
     model.add_argument(
-        "--channels", type=parse_int_list, default=list(DEFAULT_CONFIG["channels"])
-    )
-    model.add_argument(
-        "--blocks-per-stage", type=int, default=DEFAULT_CONFIG["blocks_per_stage"]
-    )
-    model.add_argument(
         "--norm",
-        choices=["batch", "group", "layer", "instance", "none"],
+        choices=["batch", "group", "layer", "none"],
         default=DEFAULT_CONFIG["norm"],
     )
     model.add_argument("--dropout", type=float, default=DEFAULT_CONFIG["dropout"])
-    model.add_argument("--resnet-width", type=int, default=None)
-    model.add_argument("--resnet-blocks", type=parse_int_list, default=None)
 
     optim = parser.add_argument_group("optimization")
     optim.add_argument(
@@ -91,12 +73,6 @@ def build_parser() -> argparse.ArgumentParser:
     optim.add_argument(
         "--warmup-epochs", type=int, default=DEFAULT_CONFIG["warmup_epochs"]
     )
-    optim.add_argument(
-        "--early-stop-patience",
-        type=int,
-        default=DEFAULT_CONFIG["early_stop_patience"],
-    )
-    optim.add_argument("--grad-clip", type=float, default=DEFAULT_CONFIG["grad_clip"])
 
     data = parser.add_argument_group("data")
     data.add_argument(
@@ -133,12 +109,8 @@ def main() -> None:
         "split_seed": args.split_seed,
         "arch": args.arch,
         "kernel_size": args.kernel_size,
-        "channels": args.channels,
-        "blocks_per_stage": args.blocks_per_stage,
         "norm": args.norm,
         "dropout": args.dropout,
-        "resnet_width": args.resnet_width,
-        "resnet_blocks": args.resnet_blocks,
         "optimizer": args.optimizer,
         "lr": args.lr,
         "momentum": args.momentum,
@@ -154,8 +126,6 @@ def main() -> None:
         "lr_schedule": args.lr_schedule,
         "lr_min": args.lr_min,
         "warmup_epochs": args.warmup_epochs,
-        "early_stop_patience": args.early_stop_patience,
-        "grad_clip": args.grad_clip,
         "num_workers": args.num_workers,
         "device": args.device,
     }

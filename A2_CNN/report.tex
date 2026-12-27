@@ -1,0 +1,509 @@
+\documentclass[UTF8,a4paper,11pt,fontset=fandol]{ctexart}
+
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{hyperref}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!45!black,
+  urlcolor=blue!45!black,
+  citecolor=blue!45!black
+}
+\captionsetup{font=small,labelfont=bf}
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  breaklines=true,
+  frame=single,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  backgroundcolor=\color{gray!5},
+  rulecolor=\color{gray!40}
+}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\parskip}{0.3em}
+\setlength{\parindent}{2em}
+\setlength{\emergencystretch}{2em}
+
+% 页面样式：删除页眉，页码居中放在页面底部
+\pagestyle{plain}
+
+% 一级、二级、三级标题统一左对齐
+\ctexset{
+  section/format = {\raggedright\Large\bfseries},
+  subsection/format = {\raggedright\large\bfseries},
+  subsubsection/format = {\raggedright\normalsize\bfseries}
+}
+
+\title{A2：卷积神经网络 CIFAR-10 图像分类实验报告}
+\vspace{10.0em}
+\author{2026018033 肖勋鹏}
+\date{\today}
+
+
+\begin{document}
+\maketitle
+
+\newpage
+\tableofcontents
+\newpage
+
+\section*{任务要求与概述}
+\addcontentsline{toc}{section}{任务要求与概述}
+
+本项目基于 PyTorch 构建 \textbf{ResNet-18} 卷积神经网络完成 CIFAR-10 图像分类，覆盖作业必做任务与三个附加题：CNN 结构设计、Dropout 与 Normalization、交叉验证与超参数优化、模型训练与评估、模型性能优化、卷积核大小分析、CNN 问题分析与改进。
+
+\begin{table}[H]
+\centering
+\caption{作业要求与实现对应关系}\label{tab:1}
+\small
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X}
+\toprule
+\textbf{作业要求} & \textbf{本文对应内容} & \textbf{代码 / 位置} \\
+\midrule
+构建 CNN 完成图像分类 & ResNet-18 (width 32 / 64) 结构；训练、验证、测试评估 & \texttt{src/models.py}、\texttt{train.py}，第 2、3、5 节 \\
+Dropout 与多种 Normalization & BatchNorm / GroupNorm / LayerNorm / 无归一化；Dropout 0.0 / 0.2 / 0.4 对比 & 第 4.1、4.2 节 \\
+交叉验证与超参数优化 & 5 折分层交叉验证；6 组配置搜索（优化器、学习率、Dropout、权重衰减、卷积核） & \texttt{scripts/run\_cv\_hpo.py}，第 4.4 节 \\
+附加题一：模型性能优化 & 更宽 ResNet、数据增强、Mixup、Label Smoothing、3 种子集成 + TTA & 第 3、4.5、5 节 \\
+附加题二：卷积核大小分析 & 1$\times$1 / 3$\times$3 / 5$\times$5 / 7$\times$7 性能对比，首层卷积核与特征图可视化 & \texttt{visualize\_kernels.py}，第 4.3 节 \\
+附加题三：CNN 问题与改进 & 错误分析、置信度校准、图像损坏鲁棒性、对应改进方案与实验 & 第 6 节 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{代码结构}
+
+\begin{lstlisting}
+.
+|--  requirements.txt
+|--  train.py                     # 单次训练/验证/测试入口
+|--  src/
+|   |--  data.py                  # 数据划分、K 折、归一化、增强
+|   |--  models.py                # ResNet-18
+|   |--  trainer.py               # 训练循环、验证选模型、检查点
+|   |--  metrics.py               # 混淆矩阵、每类准确率、ECE、温度缩放
+|   |--  plots.py                 # 图表绘制
+|   `--  utils.py                 # 随机种子、JSON 读写
+|--  scripts/
+|   |--  run_experiments.py       # 验证集消融实验
+|   |--  run_cv_hpo.py            # 5 折交叉验证与超参数搜索
+|   |--  train_final.py           # 最终模型 3 个种子
+|   |--  evaluate_final.py        # 单模型/集成评估、TTA、校准、图表
+|   |--  evaluate_robustness.py   # 常见图像损坏鲁棒性评估
+|   |--  visualize_kernels.py     # 卷积核与特征图可视化
+|   `--  summarize_results.py     # 汇总 CSV 与图表
+|--  tests/test_core.py           # 17 项单元测试
+|--  results/                     # 实验 JSON、CSV、图片、最终评估
+|--  checkpoints/                 # 模型检查点（gitignore）
+|--  logs/                        # 日志（gitignore）
+`--  data/                        # CIFAR-10（gitignore）
+\end{lstlisting}
+
+\section{环境与运行}
+
+环境：Python 3.13、PyTorch 2.6.0+cu124、torchvision 0.21.0、NumPy 2.5.5、Matplotlib 3.11.2；GPU 为 NVIDIA RTX 4080 SUPER。
+
+\begin{lstlisting}
+python3 -m venv .venv && source .venv/bin/activate
+pip install torch torchvision --index-url https://download.pytorch.org/whl/cu124
+pip install -r requirements.txt
+
+pytest -q tests/test_core.py            # 17 passed
+
+# 验证集实验（不读取测试集）
+python scripts/run_experiments.py --study all
+
+# 5 折交叉验证 + 超参数搜索（只使用 50k 训练集）
+python scripts/run_cv_hpo.py --study all
+
+# 最终模型（3 个种子）与测试集评估
+python scripts/train_final.py --seeds 0,1,2 --epochs 35
+python scripts/evaluate_final.py \
+  --checkpoints checkpoints/final_seed0.pt checkpoints/final_seed1.pt checkpoints/final_seed2.pt \
+  --tta --evaluate-test --output results/final/final_eval.json
+
+# 卷积核可视化、鲁棒性评估、汇总
+python scripts/visualize_kernels.py
+python scripts/evaluate_robustness.py \
+  --checkpoints checkpoints/aug_none.pt checkpoints/aug_cutout.pt checkpoints/aug_mixup.pt \
+  --names no_aug cutout mixup
+python scripts/summarize_results.py
+\end{lstlisting}
+
+\section{数据、模型与训练方法}
+
+\textbf{数据划分}：CIFAR-10 共 50,000 张训练图、10,000 张测试图（3$\times$32$\times$32）。官方测试集只在最终评估阶段使用；训练集按类别分层划分为 45,000 训练 / 5,000 验证。输入按通道做训练集均值/标准差标准化。
+
+\medskip\noindent \textbf{ResNet-18 结构}：\par
+\begin{itemize}
+\item 输入 3$\times$32$\times$32 $\to$ 首层 3$\times$3 卷积 (width 通道) + Norm + ReLU；
+\item 4 个 stage，每个 stage 由 2 个 BasicBlock 组成，通道数为 width $\to$ 2$\times$width $\to$ 4$\times$width $\to$ 8$\times$width，stage 之间用 stride=2 下采样；
+\item 每个 BasicBlock：\texttt{Conv3×3 → Norm → ReLU → Dropout2d → Conv3×3 → Norm}，与 shortcut（Identity 或 1$\times$1 Conv + Norm）相加后 ReLU；
+\item 全局平均池化 $\to$ Dropout $\to$ Linear(8$\times$width $\to$ 10)。
+\item \texttt{resnet18\_w32}：width 32，2,797,610 参数，作为主要实验和最终模型骨干；\texttt{resnet18}：width 64，11,173,962 参数，用于宽度对比。
+\end{itemize}
+
+\medskip\noindent \textbf{Dropout 与 Normalization}：\par
+\begin{itemize}
+\item Dropout：每个 BasicBlock 内部（卷积+BN+ReLU 后）使用 \texttt{Dropout2d}，分类头前使用 \texttt{Dropout}；训练时随机置零，评估时关闭。
+\item Normalization：支持 BatchNorm、GroupNorm、LayerNorm（等价于单组 GroupNorm，对每样本的 C$\times$H$\times$W 归一化）与无归一化；权重衰减只作用于卷积/线性层权重。
+\end{itemize}
+
+\textbf{训练设置}：支持 SGD（Nesterov 动量）、Adam、AdamW；余弦退火 + 可选 warmup；Label Smoothing 与 Mixup；每个 epoch 在验证集评估并保存验证准确率最高的参数。数据增强：随机裁剪（4 像素填充）+ 水平翻转，可选 16$\times$16 Cutout 与 Mixup（$\alpha$=0.2）。
+
+\section{验证集实验}
+
+% 除特别说明外，单随机种子 \texttt{seed=0}，只报告验证集结果。
+
+\subsection{Normalization 对比}
+
+ResNet-18 (width 32)、Dropout=0、AdamW (\texttt{lr=1e-3}, \texttt{weight\_decay=5e-4})、余弦退火、basic 增强、15 epochs：
+
+\begin{table}[H]
+\centering
+\caption{不同归一化方式的验证集对比}\label{tab:2}
+\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+\textbf{归一化方式} & \textbf{参数量} & \textbf{最佳 epoch} & \textbf{验证准确率} & \textbf{验证损失} \\
+\midrule
+BatchNorm & 2,797,610 & 13 & \textbf{88.80\%} & \textbf{0.3456} \\
+无归一化 & 2,795,210 & 14 & 82.48\% & 0.5080 \\
+LayerNorm & 2,797,610 & 14 & 81.84\% & 0.5322 \\
+GroupNorm & 2,797,610 & 13 & 81.28\% & 0.5374 \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=12.00cm]{\detokenize{results/figures/normalization_comparison.png}}
+\caption{不同归一化方式的验证准确率对比}\label{fig:normalization_comparison}
+\end{figure}
+
+BatchNorm 效果最好：它稳定每层输入分布、加速收敛；GroupNorm/LayerNorm 不依赖 batch 统计，但在 15 epochs 预算下收敛更慢。无归一化在 AdamW 下仍可训练到 82.48\%，明显低于 BatchNorm。
+
+\subsection{Dropout 对比}
+
+ResNet-18 (width 32)、BatchNorm、AdamW (\texttt{lr=1e-3}, \texttt{weight\_decay=5e-4})、\textbf{无数据增强}、余弦退火、25 epochs：
+
+\begin{table}[H]
+\centering
+\caption{不同 Dropout 强度的验证集对比（无数据增强）}\label{tab:3}
+\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+\textbf{配置} & \textbf{参数量} & \textbf{最佳 epoch} & \textbf{验证准确率} & \textbf{验证损失} & \textbf{末轮训练准确率} & \textbf{末轮泛化差距} \\
+\midrule
+Dropout 0.0 & 2,797,610 & 21 & 83.20\% & 0.8713 & 100.00\% & +16.88 pp \\
+Dropout 0.2 & 2,797,610 & 21 & \textbf{83.56\%} & \textbf{0.7472} & 99.50\% & +16.32 pp \\
+Dropout 0.4 & 2,797,610 & 19 & 82.28\% & 0.5621 & 92.59\% & +10.47 pp \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=12.00cm]{\detokenize{results/figures/dropout_comparison.png}}
+\caption{不同 Dropout 强度的验证准确率对比}\label{fig:dropout_comparison}
+\end{figure}
+
+无增强时 ResNet 在训练集达到 100\%，验证准确率约 83\%，存在明显过拟合；Dropout 0.2 将验证准确率略微提高到 83.56\%，验证损失从 0.8713 降到 0.7472；Dropout 0.4 正则化过强，验证准确率降到 82.28\% 且训练准确率较低，属于欠拟合。总体而言，对容量较大的 ResNet，单独使用 Dropout 的收益有限，数据增强更有效（见 4.5 节）。末轮泛化差距 = 末轮训练准确率 − 末轮验证准确率（训练模式含 Dropout）。
+
+\subsection{卷积核大小分析（附加题二）}
+
+固定 ResNet-18 (width 32)、无 Dropout、BatchNorm、AdamW \texttt{lr=1e-3}、\texttt{weight\_decay=5e-4}、余弦退火、basic 增强、15 epochs，改变所有卷积层的卷积核大小：
+
+\begin{table}[H]
+\centering
+\caption{不同卷积核大小的性能对比}\label{tab:4}
+\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrrr@{}}
+\toprule
+\textbf{卷积核} & \textbf{参数量} & \textbf{最佳 epoch} & \textbf{验证准确率} & \textbf{验证损失} & \textbf{首层激活稀疏度} \\
+\midrule
+1$\times$1 & 355,626 & 12 & 31.52\% & 1.9227 & 0.496 \\
+3$\times$3 & 2,797,610 & 13 & 88.80\% & 0.3456 & 0.469 \\
+5$\times$5 & 7,681,578 & 14 & \textbf{89.16\%} & \textbf{0.3418} & 0.469 \\
+7$\times$7 & 15,007,530 & 15 & 86.46\% & 0.4059 & 0.477 \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=16.00cm]{\detokenize{results/figures/kernel_size_analysis.png}}
+\caption{卷积核大小的验证准确率、参数量与训练耗时}\label{fig:kernel_size_analysis}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=10.16cm]{\detokenize{results/figures/kernel_filters.png}}
+\caption{首层卷积核可视化（1$\times$1、3$\times$3、5$\times$5、7$\times$7）}\label{fig:kernel_filters}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=16.00cm]{\detokenize{results/figures/kernel_feature_maps_airplane.png}}
+\caption{测试图像 airplane 的首层 ReLU 特征图}\label{fig:kernel_feature_maps_airplane}
+\end{figure}
+
+\begin{itemize}
+\item 1$\times$1 卷积只能逐像素混合通道，缺乏局部空间建模能力，准确率仅 31.52\%；3$\times$3 在准确率与参数量间平衡良好；5$\times$5 达到最高 89.16\%，但参数量约为 3$\times$3 的 2.7 倍；7$\times$7 参数增至 15.0M，准确率反而回落至 86.46\%，收益递减。
+\item 特征可视化：k=1 的卷积核只是 RGB 颜色变换，特征图多为颜色块；k=3/5/7 能学到边缘与轮廓结构；k=7 的参数量与计算量最大，优化更困难。
+\item 综合准确率与计算成本，3$\times$3 是 ResNet 的合理默认；5$\times$5 在该浅层宽度下略有收益，但代价较高。
+\end{itemize}
+
+\subsection{交叉验证与超参数优化}
+
+固定 45,000/5,000 划分，ResNet-18 (width 32) 训练 12 epochs、余弦退火、basic 增强，共 6 组配置（优化器、学习率、Dropout、weight decay、卷积核）。完整结果见 \texttt{results/tables/hpo.csv}。
+
+\begin{table}[H]
+\centering
+\caption{超参数搜索的配置与验证结果}\label{tab:5}
+\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lllrrrrrr@{}}
+\toprule
+\textbf{排名} & \textbf{配置} & \textbf{优化器} & \textbf{学习率} & \textbf{Dropout} & \textbf{WD} & \textbf{卷积核} & \textbf{验证准确率} & \textbf{验证损失} \\
+\midrule
+1 & trial\_05 & SGD & 0.1 & 0.0 & 5e-4 & 3 & \textbf{88.22\%} & \textbf{0.3535} \\
+2 & trial\_01 & Adam & 1e-3 & 0.0 & 1e-4 & 3 & 87.84\% & 0.3683 \\
+3 & trial\_02 & AdamW & 1e-3 & 0.0 & 5e-4 & 3 & 87.58\% & 0.3724 \\
+4 & trial\_04 & AdamW & 1e-3 & 0.0 & 5e-4 & 5 & 87.32\% & 0.3801 \\
+5 & baseline & Adam & 1e-3 & 0.2 & 1e-4 & 3 & 83.18\% & 0.4735 \\
+6 & trial\_03 & AdamW & 1e-3 & 0.2 & 5e-4 & 3 & 82.54\% & 0.4983 \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=12.00cm]{\detokenize{results/figures/hpo_search.png}}
+\caption{6 组超参数配置的验证准确率}\label{fig:hpo_search}
+\end{figure}
+
+最优配置为 SGD lr=0.1、Dropout=0、weight decay=5e-4、3$\times$3 卷积核（88.22\%）。在短训练 + 增强 + 余弦退火下，Dropout=0 优于 Dropout=0.2；5$\times$5（trial\_04，87.32\%）略低于 3$\times$3 的同类配置（trial\_02，87.58\%），与短训练预算有关。
+
+在完整 50,000 张训练集上做 5 折分层交叉验证（每折 40,000 训练 / 10,000 验证，12 epochs，余弦退火）：
+
+\begin{table}[H]
+\centering
+\caption{5 折分层交叉验证结果}\label{tab:6}
+\small
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}Xrr>{\raggedright\arraybackslash}X}
+\toprule
+\textbf{配置} & \textbf{各折验证准确率} & \textbf{平均准确率} & \textbf{标准差} & \textbf{平均验证损失} \\
+\midrule
+基线 ResNet-18 (w32) & 81.88 / 82.93 / 81.71 / 81.27 / 82.88\% & 82.13\% & 0.74 pp & 0.5129 $\pm$ 0.0156 \\
+HPO 最优 & 87.61 / 87.79 / 86.97 / 86.24 / 87.61\% & \textbf{87.24\%} & 0.64 pp & \textbf{0.3789 $\pm$ 0.0212} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=12.00cm]{\detokenize{results/figures/cv_comparison.png}}
+\caption{5 折交叉验证平均准确率对比}\label{fig:cv_comparison}
+\end{figure}
+
+HPO 最优配置在 5 折上稳定优于基线 5.11 个百分点，说明调参结果不是单次划分的偶然。
+
+\subsection{网络宽度与数据增强（附加题一）}
+
+固定 AdamW \texttt{lr=1e-3}、\texttt{weight\_decay=5e-4}、basic 增强、余弦退火、20 epochs，比较 ResNet 宽度：
+
+\begin{table}[H]
+\centering
+\caption{ResNet 宽度对比}\label{tab:7}
+\small
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}Xrrrr}
+\toprule
+\textbf{模型} & \textbf{参数量} & \textbf{最佳 epoch} & \textbf{验证准确率} & \textbf{验证损失} \\
+\midrule
+ResNet-18 (width 32) & 2,797,610 & 19 & 90.08\% & 0.3254 \\
+ResNet-18 (width 64) & 11,173,962 & 20 & \textbf{91.32\%} & \textbf{0.3058} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=12.00cm]{\detokenize{results/figures/architecture_comparison.png}}
+\caption{不同宽度 ResNet-18 的验证准确率对比}\label{fig:architecture_comparison}
+\end{figure}
+
+width 64 参数量是 width 32 的 4 倍，准确率只高 1.24 个百分点；考虑计算成本，后续与最终模型采用 width 32。
+
+固定 ResNet-18 (width 32)、无 Dropout、AdamW \texttt{lr=1e-3}、\texttt{weight\_decay=5e-4}、余弦退火、18 epochs，比较数据增强与正则化：
+
+\begin{table}[H]
+\centering
+\caption{数据增强与正则化对比}\label{tab:8}
+\small
+\begin{tabularx}{\linewidth}{l>{\raggedright\arraybackslash}Xrrr}
+\toprule
+\textbf{配置} & \textbf{增强 / 正则化} & \textbf{最佳 epoch} & \textbf{验证准确率} & \textbf{验证损失} \\
+\midrule
+none & 无 & 14 & 83.38\% & 0.7753 \\
+basic & 随机裁剪 + 翻转 & 17 & \textbf{89.58\%} & \textbf{0.3278} \\
+cutout & basic + Cutout 16$\times$16 & 16 & 88.70\% & 0.3395 \\
+mixup & basic + Mixup $\alpha$=0.2 & 17 & 88.86\% & 0.3590 \\
+mixup\_ls & basic + Mixup $\alpha$=0.2 + Label Smoothing 0.1 & 16 & 89.56\% & 0.4409 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=12.00cm]{\detokenize{results/figures/augmentation_comparison.png}}
+\caption{数据增强与正则化配置的验证准确率}\label{fig:augmentation_comparison}
+\end{figure}
+
+无增强时训练集达到 100\%，验证仅 83.38\%；basic 增强显著提升 6.20 个百分点，Mixup/Label Smoothing 也接近 basic 水平。最终模型在 basic + Mixup + Label Smoothing 的基础上继续训练更久并使用集成。
+
+\section{最终模型与测试结果}
+
+\textbf{最终配置}：ResNet-18 (width 32，2.80M 参数)；SGD lr=0.1、Nesterov 动量 0.9、weight decay=5e-4；余弦退火 + 2 epoch warmup，35 epochs，batch 128；basic 增强 + Mixup $\alpha$=0.2 + Label Smoothing 0.1；训练 3 个随机种子（0/1/2），推理时使用水平翻转 TTA 并对 3 个模型的概率取平均。
+
+\begin{table}[H]
+\centering
+\caption{最终模型、集成与温度缩放结果}\label{tab:9}
+\small
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}Xrrrrr}
+\toprule
+\textbf{模型 / 方法} & \textbf{参数量} & \textbf{验证准确率 (TTA)} & \textbf{测试准确率} & \textbf{测试损失 (NLL)} & \textbf{测试 ECE} \\
+\midrule
+final\_seed0 & 2,797,610 & 93.72\% & 93.04\% & 0.3751 & 0.1630 \\
+final\_seed1 & 2,797,610 & 93.90\% & 93.33\% & 0.3388 & 0.1394 \\
+final\_seed2 & 2,797,610 & 93.72\% & 93.67\% & 0.3621 & 0.1646 \\
+3 模型集成 + TTA & 8,392,830 & \textbf{94.22\%} & \textbf{94.10\%} & 0.3465 & 0.1678 \\
+集成 + TTA + 温度缩放 (T=0.549) & 8,392,830 & 94.22\% & \textbf{94.10\%} & \textbf{0.1923} & \textbf{0.0097} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+测试集只在最终模型确定后评估一次；验证集 94.22\% 与测试集 94.10\% 仅差 0.12 个百分点。集成 + TTA 相比最佳单模型（93.67\%）提升 0.43 个百分点。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=14.00cm]{\detokenize{results/figures/final_confusion_matrix.png}}
+\caption{最终集成模型在测试集上的混淆矩阵（行归一化）}\label{fig:final_confusion_matrix}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{最终模型各类别测试准确率}\label{tab:10}
+\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrlr@{}}
+\toprule
+\textbf{类别} & \textbf{准确率} & \textbf{类别} & \textbf{准确率} \\
+\midrule
+airplane & 95.20\% & dog & 90.70\% \\
+automobile & 98.00\% & frog & 95.70\% \\
+bird & 92.60\% & horse & 95.90\% \\
+cat & 86.50\% & ship & 96.20\% \\
+deer & 94.90\% & truck & 95.30\% \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=9.00cm]{\detokenize{results/figures/final_calibration.png}}
+\caption{最终模型测试集校准曲线与温度缩放}\label{fig:final_calibration}
+\end{figure}
+
+\section{附加题三：CNN 的问题分析与改进}
+
+\textbf{问题 1：类别混淆与错误模式。} 最终模型在 cat（86.50\%）、dog（90.70\%）、bird（92.60\%）上相对较弱；主要混淆为 cat$\leftrightarrow$dog（各约 6\%）、truck$\leftrightarrow$automobile（各约 2\%）、bird$\leftrightarrow$airplane/ship。高置信度错误样本中还可见小目标、被遮挡车辆与背景颜色偏置。CNN 的局部卷积对细粒度形状和部件关系建模有限，容易依赖颜色/背景。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=14.00cm]{\detokenize{results/figures/final_misclassified.png}}
+\caption{最终模型最自信的测试错误样本}\label{fig:final_misclassified}
+\end{figure}
+
+\textbf{问题 2：置信度校准不足。} Mixup + Label Smoothing 使最终模型整体欠自信：未校准测试 ECE=0.1678。改进：在验证集拟合温度参数 T（只做后处理，不改变预测类别），测试 ECE 降至 \textbf{0.0097}，NLL 从 0.3465 降至 \textbf{0.1923}，准确率保持 94.10\%。
+
+\textbf{问题 3：对图像损坏鲁棒性差。} 对第 4.5 节三个 ResNet-18 (w32) 模型（无增强 / Cutout / Mixup）施加常见损坏（测试集、无 TTA）：
+
+\begin{table}[H]
+\centering
+\caption{常见图像损坏下的测试准确率}\label{tab:11}
+\small
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}Xrrr}
+\toprule
+\textbf{损坏类型} & \textbf{no\_aug} & \textbf{cutout} & \textbf{mixup} \\
+\midrule
+clean & 81.92\% & 87.48\% & \textbf{88.54\%} \\
+平移 (+4,+4) px & 57.66\% & 82.73\% & \textbf{84.38\%} \\
+中心遮挡 12$\times$12 & 43.64\% & \textbf{67.70\%} & 56.82\% \\
+亮度 $\times$0.6 & 78.59\% & 85.25\% & \textbf{86.91\%} \\
+对比度 $\times$0.5 & 74.47\% & 81.57\% & \textbf{85.25\%} \\
+Gaussian noise $\sigma$=0.2 & \textbf{21.32\%} & 11.00\% & 11.00\% \\
+\textbf{损坏平均} & 54.99\% & 58.35\% & \textbf{58.98\%} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=16.00cm]{\detokenize{results/figures/robustness.png}}
+\caption{不同增强模型在常见图像损坏下的测试准确率}\label{fig:robustness}
+\end{figure}
+
+随机裁剪让模型获得平移不变性（平移准确率 57.66\% $\to$ 82.73\%/84.38\%）；Cutout 显著提升遮挡鲁棒性（+24.06 pp）；Mixup 改善亮度/对比度（+8.32 / +10.78 pp）。但所有模型对高斯噪声与模糊仍较脆弱（噪声 $\sigma$=0.2 仅 11\%--21\%），增强模型在强噪声下甚至更差，说明需要噪声/模糊增强或更鲁棒的训练策略。
+
+\medskip\noindent \textbf{改进方案汇总}：\par
+\begin{itemize}
+\item 更宽网络：ResNet-18 width 32 90.08\% $\to$ width 64 91.32\%。
+\item BatchNorm 优于无归一化与 Group/LayerNorm（88.80\% vs 82.48\% / 81.28\% / 81.84\%）。
+\item Dropout 0.2 在无增强设置下将验证准确率从 83.20\% 提升到 83.56\%，Dropout 0.4 欠拟合；数据增强将 83.38\% 提升到 89.58\%。
+\item HPO + 交叉验证使平均准确率从 82.13\% 提升到 87.24\%。
+\item 3 模型集成 + TTA 将测试准确率从最佳单模型 93.67\% 提升到 94.10\%。
+\item 温度缩放将测试 ECE 从 0.1678 降至 0.0097。
+\item 仍待改进：细粒度类别混淆、像素级噪声/模糊鲁棒性（可加入噪声/模糊增强、RandAugment、CIFAR-10-C 训练或更强骨干）。
+\end{itemize}
+
+\section{结论与不足}
+
+\begin{itemize}
+\item 构建了 ResNet-18 卷积神经网络，完成 CIFAR-10 训练、验证与测试；最终 ResNet-18 (width 32) 3 种子集成 + TTA 测试准确率 \textbf{94.10\%}。
+\item 系统验证了 Dropout、多种 Normalization、卷积核大小、数据增强、超参数搜索与 5 折交叉验证的作用，并通过卷积核/特征图可视化和错误分析解释了模型行为。
+\item 不足：消融实验为单随机种子；HPO/CV 使用 12 epochs 的 ResNet-18；最终模型受计算预算限制采用 width 32；鲁棒性实验只覆盖 6 种简单合成损坏；温度缩放只拟合单个全局标量。
+\end{itemize}
+
+\clearpage
+\section{复现实验}
+
+\begin{lstlisting}
+pytest -q tests/test_core.py
+
+python scripts/run_experiments.py --study all --force
+python scripts/run_cv_hpo.py --study all --force
+
+python scripts/visualize_kernels.py
+
+python scripts/train_final.py --seeds 0,1,2 --epochs 35 --force
+python scripts/evaluate_final.py \
+  --checkpoints checkpoints/final_seed0.pt checkpoints/final_seed1.pt checkpoints/final_seed2.pt \
+  --tta --evaluate-test --output results/final/final_eval.json
+
+python scripts/evaluate_robustness.py \
+  --checkpoints checkpoints/aug_none.pt checkpoints/aug_cutout.pt checkpoints/aug_mixup.pt \
+  --names no_aug cutout mixup
+python scripts/summarize_results.py
+\end{lstlisting}
+
+所有实验的随机种子、超参数与结果保存在 \texttt{results/} 的 JSON/CSV 中；官方测试集仅用于最终评估与分析。
+
+\end{document}

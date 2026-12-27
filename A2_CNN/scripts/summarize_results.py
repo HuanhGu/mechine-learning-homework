@@ -139,7 +139,7 @@ def summarize_studies() -> None:
             labels = [
                 f"{row['run']}\n{row['num_parameters'] / 1e6:.2f}M" for row in rows
             ]
-            title = "Architecture / depth comparison"
+            title = "ResNet width comparison"
         elif study == "kernel_size":
             labels = [str(row["run"]) for row in rows]
             title = "Kernel size comparison"

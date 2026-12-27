@@ -1,14 +1,8 @@
 {
   "name": "baseline",
   "config": {
-    "arch": "simplecnn",
+    "arch": "resnet18_w32",
     "kernel_size": 3,
-    "channels": [
-      32,
-      64,
-      128
-    ],
-    "blocks_per_stage": 2,
     "norm": "batch",
     "dropout": 0.2,
     "optimizer": "adam",
@@ -18,7 +12,7 @@
     "weight_decay": 0.0001,
     "label_smoothing": 0.0,
     "mixup_alpha": 0.0,
-    "epochs": 15,
+    "epochs": 12,
     "batch_size": 128,
     "seed": 0,
     "augment": "basic",
@@ -26,8 +20,6 @@
     "lr_schedule": "cosine",
     "lr_min": 0.0,
     "warmup_epochs": 0,
-    "early_stop_patience": 0,
-    "grad_clip": 0.0,
     "num_workers": 4,
     "device": "auto"
   },
@@ -37,47 +29,47 @@
       "fold": 0,
       "train_size": 40000,
       "val_size": 10000,
-      "best_epoch": 13,
-      "val_accuracy": 0.7575,
-      "val_loss": 0.698833749194742
+      "best_epoch": 11,
+      "val_accuracy": 0.8188,
+      "val_loss": 0.5158903770996145
     },
     {
       "fold": 1,
       "train_size": 40000,
       "val_size": 10000,
-      "best_epoch": 14,
-      "val_accuracy": 0.7557,
-      "val_loss": 0.685817786612241
+      "best_epoch": 11,
+      "val_accuracy": 0.8293,
+      "val_loss": 0.5051663804192249
     },
     {
       "fold": 2,
       "train_size": 40000,
       "val_size": 10000,
-      "best_epoch": 15,
-      "val_accuracy": 0.7495,
-      "val_loss": 0.7132896601732086
+      "best_epoch": 11,
+      "val_accuracy": 0.8171,
+      "val_loss": 0.5272727637026746
     },
     {
       "fold": 3,
       "train_size": 40000,
       "val_size": 10000,
-      "best_epoch": 15,
-      "val_accuracy": 0.7522,
-      "val_loss": 0.7081999335863333
+      "best_epoch": 12,
+      "val_accuracy": 0.8127,
+      "val_loss": 0.5261487122547372
     },
     {
       "fold": 4,
       "train_size": 40000,
       "val_size": 10000,
-      "best_epoch": 15,
-      "val_accuracy": 0.7436,
-      "val_loss": 0.7134555718761995
+      "best_epoch": 11,
+      "val_accuracy": 0.8288,
+      "val_loss": 0.49011014111190043
     }
   ],
-  "mean_accuracy": 0.7516999999999999,
-  "std_accuracy": 0.005484979489478489,
-  "mean_loss": 0.7039193402885449,
-  "std_loss": 0.01173238646743336,
-  "min_accuracy": 0.7436,
-  "max_accuracy": 0.7575
+  "mean_accuracy": 0.82134,
+  "std_accuracy": 0.007383969122362315,
+  "mean_loss": 0.5129176749176303,
+  "std_loss": 0.015574274028070437,
+  "min_accuracy": 0.8127,
+  "max_accuracy": 0.8293
 }

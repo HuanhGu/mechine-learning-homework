@@ -2,7 +2,7 @@
 """Cross-validation and hyperparameter search on validation data only.
 
 Studies:
-  hpo  - controlled search over 8 SimpleCNN configurations on the
+  hpo  - controlled search over 6 ResNet-18 configurations on the
          fixed 45k/5k train/validation split.
   cv   - 5-fold stratified cross-validation of the baseline and the best HPO
          configuration over the 50k training images (test set untouched).
@@ -30,14 +30,12 @@ from src.data import load_cifar10, stratified_kfold_indices
 from src.trainer import train_model
 from src.utils import load_json, save_json
 
-HPO_EPOCHS = 15
-CV_EPOCHS = 15
+HPO_EPOCHS = 12
+CV_EPOCHS = 12
 
 BASE = {
-    "arch": "simplecnn",
+    "arch": "resnet18_w32",
     "kernel_size": 3,
-    "channels": [32, 64, 128],
-    "blocks_per_stage": 2,
     "norm": "batch",
     "dropout": 0.2,
     "optimizer": "adam",
@@ -55,23 +53,18 @@ BASE = {
     "lr_schedule": "cosine",
     "lr_min": 0.0,
     "warmup_epochs": 0,
-    "early_stop_patience": 0,
-    "grad_clip": 0.0,
     "num_workers": 4,
     "device": "auto",
 }
 
-
 def hpo_candidates() -> list[dict[str, Any]]:
-    """8 controlled configurations covering optimizer/lr/dropout/wd/kernel."""
+    """6 controlled configurations covering optimizer/lr/dropout/wd/kernel."""
     trials = [
         {"name": "baseline", "config": dict(BASE)},
         {"config": {"optimizer": "adam", "lr": 1e-3, "dropout": 0.0, "weight_decay": 1e-4, "kernel_size": 3}},
         {"config": {"optimizer": "adamw", "lr": 1e-3, "dropout": 0.0, "weight_decay": 5e-4, "kernel_size": 3}},
         {"config": {"optimizer": "adamw", "lr": 1e-3, "dropout": 0.2, "weight_decay": 5e-4, "kernel_size": 3}},
         {"config": {"optimizer": "adamw", "lr": 1e-3, "dropout": 0.0, "weight_decay": 5e-4, "kernel_size": 5}},
-        {"config": {"optimizer": "adamw", "lr": 1e-3, "dropout": 0.2, "weight_decay": 1e-3, "kernel_size": 5}},
-        {"config": {"optimizer": "sgd", "lr": 0.05, "dropout": 0.2, "weight_decay": 5e-4, "kernel_size": 3}},
         {"config": {"optimizer": "sgd", "lr": 0.1, "dropout": 0.0, "weight_decay": 5e-4, "kernel_size": 3}},
     ]
     candidates = []
@@ -81,7 +74,6 @@ def hpo_candidates() -> list[dict[str, Any]]:
         cfg.update(trial["config"])
         candidates.append({"name": name, "config": cfg})
     return candidates
-
 
 def run_hpo(raw: dict[str, np.ndarray], force: bool) -> dict[str, Any]:
     hpo_dir = ROOT / "results" / "hpo"
@@ -136,14 +128,9 @@ def run_hpo(raw: dict[str, np.ndarray], force: bool) -> dict[str, Any]:
         "epochs": HPO_EPOCHS,
         "split": {"val_size": 5000, "split_seed": 42},
         "space": {
-            "optimizer_lr_pairs": [
-                ["adam", 1e-3],
-                ["adamw", 1e-3],
-                ["sgd", 0.05],
-                ["sgd", 0.1],
-            ],
+            "optimizer_lr_pairs": [["adam", 1e-3], ["adamw", 1e-3], ["sgd", 0.1]],
             "dropout": [0.0, 0.2],
-            "weight_decay": [1e-4, 5e-4, 1e-3],
+            "weight_decay": [1e-4, 5e-4],
             "kernel_size": [3, 5],
             "selection": "validation accuracy (tie: lower validation loss)",
         },

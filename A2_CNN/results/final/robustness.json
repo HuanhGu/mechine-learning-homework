@@ -21,39 +21,39 @@
   ],
   "accuracy": {
     "no_aug": {
-      "clean": 0.8249,
-      "noise_0.10": 0.3128,
-      "noise_0.20": 0.1499,
-      "blur": 0.505,
-      "brightness_0.6": 0.791,
-      "contrast_0.5": 0.7523,
-      "shift_4px": 0.65,
-      "occlusion_12px": 0.4432
+      "clean": 0.8192,
+      "noise_0.10": 0.4842,
+      "noise_0.20": 0.2132,
+      "blur": 0.608,
+      "brightness_0.6": 0.7859,
+      "contrast_0.5": 0.7447,
+      "shift_4px": 0.5766,
+      "occlusion_12px": 0.4364
     },
     "cutout": {
-      "clean": 0.8567,
-      "noise_0.10": 0.3099,
-      "noise_0.20": 0.1703,
-      "blur": 0.475,
-      "brightness_0.6": 0.8138,
-      "contrast_0.5": 0.7601,
-      "shift_4px": 0.8228,
-      "occlusion_12px": 0.6989
+      "clean": 0.8748,
+      "noise_0.10": 0.2522,
+      "noise_0.20": 0.11,
+      "blur": 0.5495,
+      "brightness_0.6": 0.8525,
+      "contrast_0.5": 0.8157,
+      "shift_4px": 0.8273,
+      "occlusion_12px": 0.677
     },
     "mixup": {
-      "clean": 0.8701,
-      "noise_0.10": 0.3126,
-      "noise_0.20": 0.17,
-      "blur": 0.4885,
-      "brightness_0.6": 0.8428,
-      "contrast_0.5": 0.8129,
-      "shift_4px": 0.827,
-      "occlusion_12px": 0.5726
+      "clean": 0.8854,
+      "noise_0.10": 0.2966,
+      "noise_0.20": 0.11,
+      "blur": 0.5884,
+      "brightness_0.6": 0.8691,
+      "contrast_0.5": 0.8525,
+      "shift_4px": 0.8438,
+      "occlusion_12px": 0.5682
     }
   },
   "mean_corrupted_accuracy": {
-    "no_aug": 0.5148857142857143,
-    "cutout": 0.5786857142857142,
-    "mixup": 0.5752
+    "no_aug": 0.5498571428571429,
+    "cutout": 0.5834571428571429,
+    "mixup": 0.5898000000000001
   }
 }
