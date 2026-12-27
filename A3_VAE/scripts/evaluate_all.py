@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Evaluate every trained checkpoint (VAE/CVAE/CGAN) and save results/eval/*.json."""
+"""Evaluate the two trained checkpoints (VAE and CVAE)."""
 
 from __future__ import annotations
 
@@ -10,22 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PY = sys.executable
-
-NAMES = [
-    "vae_b1_z128",
-    "cvae_z128",
-    "beta_0.1",
-    "beta_1",
-    "beta_4",
-    "beta_16",
-    "beta_64",
-    "latent_2",
-    "latent_8",
-    "latent_32",
-    "latent_128",
-    "latent_256",
-    "cgan_z128",
-]
+NAMES = ["vae", "cvae"]
 
 
 def main(argv=None):
@@ -42,20 +27,15 @@ def main(argv=None):
         if out.exists() and not args.force:
             print(f"[skip] {name}: evaluation exists", flush=True)
             continue
-        script = "scripts/evaluate_cgan.py" if name.startswith("cgan") else "scripts/evaluate_generation.py"
+        print(f"[eval] {name}", flush=True)
         cmd = [
             PY,
-            str(ROOT / script),
-            "--checkpoint",
-            str(ckpt),
-            "--name",
-            name,
-            "--num-samples",
-            str(args.num_samples),
-            "--output",
-            str(out),
+            str(ROOT / "scripts" / "evaluate_generation.py"),
+            "--checkpoint", str(ckpt),
+            "--name", name,
+            "--num-samples", str(args.num_samples),
+            "--output", str(out),
         ]
-        print(f"[eval] {name}", flush=True)
         subprocess.run(cmd, cwd=ROOT, check=True)
 
 

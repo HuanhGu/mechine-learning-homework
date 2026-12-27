@@ -1,0 +1,71 @@
+{
+  "name": "cvae",
+  "checkpoint": "/home/huan/workplace/mechine-learning-homework/A3_VAE/checkpoints/cvae.pt",
+  "config": {
+    "model": "cvae",
+    "latent_dim": 64,
+    "hidden_dim": 512,
+    "hidden_dim2": 256,
+    "num_classes": 10,
+    "data_dir": "/home/huan/workplace/mechine-learning-homework/A3_VAE/data",
+    "val_size": 5000,
+    "split_seed": 42,
+    "seed": 42,
+    "epochs": 50,
+    "batch_size": 128,
+    "lr": 0.001,
+    "lr_min": 1e-05,
+    "scheduler": "cosine",
+    "kl_warmup_epochs": 10,
+    "free_bits": 0.25,
+    "adv_weight": 1.0,
+    "num_workers": 4,
+    "name": "cvae",
+    "checkpoint_path": "/home/huan/workplace/mechine-learning-homework/A3_VAE/checkpoints/cvae.pt",
+    "result_path": "/home/huan/workplace/mechine-learning-homework/A3_VAE/results/runs/cvae.json"
+  },
+  "num_params": 3470090,
+  "num_samples": 10000,
+  "test_reconstruction": {
+    "elbo": 1838.9795681640626,
+    "recon": 1802.647262109375,
+    "kl": 36.332315539550784,
+    "mse": 0.014128625631332397,
+    "psnr": 19.07589027404785,
+    "ssim": 0.5957629563331605,
+    "n": 10000
+  },
+  "classifier": {
+    "conditional": true,
+    "mean_confidence": 0.6469259858131409,
+    "mean_entropy": 0.977284848690033,
+    "marginal_entropy": 2.0946555137634277,
+    "marginal_distribution": [
+      0.04580000042915344,
+      0.05469999834895134,
+      0.13950000703334808,
+      0.11949999630451202,
+      0.1656000018119812,
+      0.040300000458955765,
+      0.1696999967098236,
+      0.02800000086426735,
+      0.20350000262260437,
+      0.033399999141693115
+    ],
+    "coverage_gt_1pct": 10,
+    "conditional_accuracy": 0.31459999084472656,
+    "per_class_accuracy": {
+      "airplane": 0.21299999952316284,
+      "automobile": 0.3569999933242798,
+      "bird": 0.289000004529953,
+      "cat": 0.32199999690055847,
+      "deer": 0.32600000500679016,
+      "dog": 0.12600000202655792,
+      "frog": 0.5090000033378601,
+      "horse": 0.18400000035762787,
+      "ship": 0.675000011920929,
+      "truck": 0.14499999582767487
+    }
+  },
+  "elapsed_sec": 5.961421728134155
+}

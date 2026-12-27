@@ -1,4 +1,0 @@
-name,label,diag_mean,offdiag_mean,alignment,nearest_match_rate
-vae_b1_z128,VAE (unconditional),214.328,214.341,0.0123035,0.1
-cvae_z128,CVAE (conditional),192.348,214.868,22.5199,0.5
-cgan_z128,cGAN (conditional),148.931,173.175,24.243,0.2

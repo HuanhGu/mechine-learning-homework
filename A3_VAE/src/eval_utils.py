@@ -10,13 +10,7 @@ from .utils import load_checkpoint
 
 def load_checkpoint_model(path: str, device: torch.device | str = "cpu"):
     ckpt = load_checkpoint(path, map_location="cpu")
-    config = ckpt["config"]
-    if config.get("model") == "cgan":
-        from .cgan import build_cgan
-
-        model = build_cgan(config).to(device)
-    else:
-        model = build_model(config).to(device)
+    model = build_model(ckpt["config"]).to(device)
     model.load_state_dict(ckpt["model_state"])
     model.eval()
     return model, ckpt
@@ -52,29 +46,4 @@ def generate_samples(
         y = labels[start:end] if labels is not None else None
         probs, _ = model.sample(end - start, y=y, device=device)
         outputs.append(probs.cpu())
-    images = torch.cat(outputs, dim=0)
-    return images, labels
-
-
-@torch.no_grad()
-def encode_loader(model, loader, device: torch.device | str = "cpu"):
-    """Encode all images of a loader with the posterior mean.
-
-    Returns dict with mu, logvar, labels, images (all on CPU).
-    """
-    device = torch.device(device)
-    mus, logvars, labels, images = [], [], [], []
-    for x, y in loader:
-        x_d = x.to(device)
-        y_d = y.to(device)
-        mu, logvar = model.encode(x_d, y_d)
-        mus.append(mu.cpu())
-        logvars.append(logvar.cpu())
-        labels.append(y.cpu())
-        images.append(x.cpu())
-    return {
-        "mu": torch.cat(mus, dim=0),
-        "logvar": torch.cat(logvars, dim=0),
-        "labels": torch.cat(labels, dim=0),
-        "images": torch.cat(images, dim=0),
-    }
+    return torch.cat(outputs, dim=0), labels

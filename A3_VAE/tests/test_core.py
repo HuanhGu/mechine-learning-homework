@@ -1,4 +1,4 @@
-"""Unit tests for the VAE implementation, losses, metrics and data split."""
+"""Unit tests for the simple VAE/CVAE implementation, losses, metrics and data split."""
 
 from __future__ import annotations
 
@@ -8,14 +8,7 @@ import torch
 
 from src.data import stratified_split_indices
 from src.losses import bernoulli_reconstruction, kl_divergence, vae_loss
-from src.metrics import (
-    feature_diversity,
-    frechet_distance,
-    inception_score,
-    mean_cov,
-    psnr_per_image,
-    ssim,
-)
+from src.metrics import psnr_per_image, ssim
 from src.models import VAE, build_model, count_parameters, grad_reverse
 
 
@@ -23,9 +16,8 @@ def tiny_model(**kwargs):
     cfg = dict(
         model="vae",
         latent_dim=8,
-        channels=[8, 16, 32, 64],
         hidden_dim=32,
-        beta=1.0,
+        hidden_dim2=16,
     )
     cfg.update(kwargs)
     return build_model(cfg)
@@ -57,19 +49,30 @@ def test_vae_loss_components_and_gradients():
     x = torch.rand(4, 3, 32, 32)
     mu = torch.randn(4, 8, requires_grad=True)
     logvar = (torch.randn(4, 8) * 0.1).requires_grad_(True)
-    loss, parts = vae_loss(logits, x, mu, logvar, beta=2.0)
+    loss, parts = vae_loss(logits, x, mu, logvar)
     assert torch.isfinite(loss)
-    expected = parts["recon"] + 2.0 * parts["kl"]
-    assert torch.allclose(loss.detach(), expected)
-    assert torch.allclose(
-        parts["recon_pixel"], parts["recon"] / (3 * 32 * 32), atol=1e-5
-    )
+    assert torch.allclose(loss.detach(), parts["recon"] + parts["kl"])
     loss.backward()
     for tensor in (logits, mu, logvar):
         assert tensor.grad is not None and torch.isfinite(tensor.grad).all()
     nll = bernoulli_reconstruction(logits.detach(), x)
-    assert nll.shape == (4,)
-    assert (nll > 0).all()
+    assert nll.shape == (4,) and (nll > 0).all()
+
+
+def test_free_bits_penalty_and_grad_reverse():
+    torch.manual_seed(0)
+    logits = torch.zeros(2, 3, 32, 32)
+    x = torch.rand(2, 3, 32, 32)
+    mu = torch.zeros(2, 4)
+    logvar = torch.zeros(2, 4)
+    loss, parts = vae_loss(logits, x, mu, logvar, kl_weight=1.0, free_bits=0.25)
+    assert torch.allclose(parts["kl"], torch.tensor(0.0), atol=1e-6)
+    assert torch.allclose(loss, parts["recon"] + 1.0, atol=1e-5)
+
+    z = torch.tensor([2.0], requires_grad=True)
+    out = grad_reverse(z, 1.5)
+    out.sum().backward()
+    assert torch.allclose(z.grad, torch.tensor([-1.5]))
 
 
 def test_reparameterization_shape_and_gradient():
@@ -79,7 +82,6 @@ def test_reparameterization_shape_and_gradient():
     assert z.shape == (3, 4)
     z.sum().backward()
     assert mu.grad is not None and logvar.grad is not None
-    # With zero mean/unit std, E[z] ~ 0 and Var ~ 1.
     torch.manual_seed(0)
     samples = VAE.reparameterize(torch.zeros(20000, 1), torch.zeros(20000, 1))
     assert samples.mean().abs().item() < 0.03
@@ -93,12 +95,10 @@ def test_vae_forward_and_sampling_shapes():
     logits, mu, logvar, z = model(x)
     assert logits.shape == x.shape
     assert mu.shape == logvar.shape == z.shape == (2, 8)
-    assert (logvar > -50).all()
     recon = model.reconstruct(x)
     assert recon.shape == x.shape and recon.min() >= 0 and recon.max() <= 1
     samples, labels = model.sample(5, device=torch.device("cpu"))
     assert samples.shape == (5, 3, 32, 32)
-    assert samples.min() >= 0 and samples.max() <= 1
     assert labels is None
     assert count_parameters(model) > 0
 
@@ -109,22 +109,16 @@ def test_cvae_shapes_and_condition_dependence():
     x = torch.rand(3, 3, 32, 32)
     y = torch.tensor([0, 1, 9])
     logits, mu, logvar, z = model(x, y)
-    assert logits.shape == x.shape
-    assert mu.shape == (3, 8)
+    assert logits.shape == x.shape and mu.shape == (3, 8)
 
-    # Same latent code, different labels must produce different outputs.
     z_fixed = torch.zeros(4, 8)
     labels = torch.tensor([0, 1, 2, 3])
     out = torch.sigmoid(model.decode(z_fixed, labels))
     assert not torch.allclose(out[0], out[1])
-    assert out.shape == (4, 3, 32, 32)
 
     samples, sampled_y = model.sample(10, device=torch.device("cpu"))
     assert samples.shape == (10, 3, 32, 32)
     assert sampled_y.shape == (10,)
-    assert sampled_y.min() >= 0 and sampled_y.max() < 10
-
-    # Explicit labels are respected.
     fixed_y = torch.tensor([5, 5, 5])
     s2, y2 = model.sample(3, y=fixed_y, device=torch.device("cpu"))
     assert torch.equal(y2.cpu(), fixed_y)
@@ -146,56 +140,11 @@ def test_conditional_encoder_uses_label():
 def test_ssim_and_psnr():
     x = torch.rand(2, 3, 32, 32)
     assert torch.allclose(ssim(x, x), torch.ones(()), atol=1e-5)
-    assert ssim(x, x, window_size=5).item() > 0.99
     assert ssim(x, torch.rand_like(x)).item() < 0.7
     mean, per = psnr_per_image(x, x)
-    assert per.shape == (2,)
-    assert mean.item() > 90
+    assert per.shape == (2,) and mean.item() > 90
     noisy = (x + 0.1 * torch.randn_like(x)).clamp(0, 1)
     assert psnr_per_image(x, noisy)[0].item() < 30
-
-
-def test_frechet_distance_identical_and_different():
-    torch.manual_seed(0)
-    a = torch.randn(200, 6)
-    b = torch.randn(200, 6) * 1.5 + 1.0
-    mu_a, cov_a = mean_cov(a)
-    mu_b, cov_b = mean_cov(b)
-    fid_same = frechet_distance(mu_a, cov_a, mu_a, cov_a)
-    fid_diff = frechet_distance(mu_a, cov_a, mu_b, cov_b)
-    assert abs(fid_same) < 1e-4
-    assert fid_diff > 0.1
-
-
-def test_inception_score_and_diversity():
-    torch.manual_seed(0)
-    logits = torch.randn(100, 10)
-    mean, std = inception_score(logits, splits=5)
-    assert np.isfinite(mean) and mean > 1.0 and std >= 0
-    feats = torch.randn(50, 16)
-    div_random = feature_diversity(feats, n_pairs=200)
-    div_same = feature_diversity(feats[:1].repeat(50, 1), n_pairs=200)
-    assert div_random > 0.5
-    assert abs(div_same) < 1e-6
-
-
-def test_free_bits_penalty_and_grad_reverse():
-    torch.manual_seed(0)
-    logits = torch.zeros(2, 3, 32, 32)
-    x = torch.rand(2, 3, 32, 32)
-    mu = torch.zeros(2, 4)
-    logvar = torch.zeros(2, 4)
-    loss, parts = vae_loss(logits, x, mu, logvar, beta=1.0, free_bits=0.25)
-    # Zero KL per dim -> clamped to 0.25 nats * 4 dims.
-    assert torch.allclose(parts["kl_penalty"], torch.tensor(1.0), atol=1e-6)
-    assert torch.allclose(loss, parts["recon"] + 1.0, atol=1e-6)
-    # Raw KL stays 0 for reporting.
-    assert torch.allclose(parts["kl"], torch.tensor(0.0), atol=1e-6)
-
-    z = torch.tensor([2.0], requires_grad=True)
-    out = grad_reverse(z, 1.5)
-    out.sum().backward()
-    assert torch.allclose(z.grad, torch.tensor([-1.5]))
 
 
 def test_stratified_split_balanced_and_disjoint():

@@ -1,10 +1,9 @@
-"""Training loop for VAE / CVAE on CIFAR-10."""
+"""Training loop for simple VAE / CVAE on CIFAR-10."""
 
 from __future__ import annotations
 
 import copy
 import time
-from pathlib import Path
 
 import torch
 import torch.nn.functional as F
@@ -17,13 +16,10 @@ from .utils import save_checkpoint, save_json, set_seed
 
 DEFAULT_CONFIG = {
     "model": "vae",
-    "latent_dim": 128,
-    "beta": 1.0,
-    "channels": [64, 128, 256, 512],
+    "latent_dim": 64,
     "hidden_dim": 512,
+    "hidden_dim2": 256,
     "num_classes": 10,
-    "embed_dim": 32,
-    "cond_channels": 16,
     "data_dir": "data",
     "val_size": 5000,
     "split_seed": 42,
@@ -32,13 +28,11 @@ DEFAULT_CONFIG = {
     "batch_size": 128,
     "lr": 1e-3,
     "lr_min": 1e-5,
-    "weight_decay": 0.0,
     "scheduler": "cosine",
-    "augment": False,
-    "num_workers": 4,
     "kl_warmup_epochs": 0,
     "free_bits": 0.0,
     "adv_weight": 0.0,
+    "num_workers": 4,
 }
 
 
@@ -46,8 +40,8 @@ def _train_epoch(
     model,
     loader,
     optimizer,
-    beta: float,
     device,
+    kl_weight: float = 1.0,
     free_bits: float = 0.0,
     adv_weight: float = 0.0,
 ):
@@ -64,8 +58,10 @@ def _train_epoch(
     for x, y in loader:
         x = x.to(device, non_blocking=True)
         y = y.to(device, non_blocking=True)
-        logits, mu, logvar, z = model(x, y)
-        loss, parts = vae_loss(logits, x, mu, logvar, beta=beta, free_bits=free_bits)
+        logits, mu, logvar, _ = model(x, y)
+        loss, parts = vae_loss(
+            logits, x, mu, logvar, kl_weight=kl_weight, free_bits=free_bits
+        )
         if adv_weight > 0.0 and model.conditional:
             from .models import grad_reverse
 
@@ -89,7 +85,7 @@ def _train_epoch(
 
 
 @torch.no_grad()
-def _validate(model, loader, beta: float, device):
+def _validate(model, loader, device):
     model.eval()
     totals = {
         "loss": 0.0,
@@ -104,7 +100,7 @@ def _validate(model, loader, beta: float, device):
         x = x.to(device, non_blocking=True)
         y = y.to(device, non_blocking=True)
         logits, mu, logvar, _ = model(x, y)
-        loss, parts = vae_loss(logits, x, mu, logvar, beta=beta)
+        loss, parts = vae_loss(logits, x, mu, logvar)
         probs = torch.sigmoid(logits)
         mse = F.mse_loss(probs, x, reduction="none").mean()
         psnr, _ = psnr_per_image(x, probs)
@@ -124,11 +120,7 @@ def train_model(
     device: str | torch.device | None = None,
     verbose: bool = True,
 ):
-    """Train a VAE/CVAE and return the result dictionary.
-
-    The checkpoint of the best validation-ELBO epoch is saved when
-    ``checkpoint_path`` is given in the config.
-    """
+    """Train a simple VAE/CVAE and return (model, result_dict)."""
     cfg = dict(DEFAULT_CONFIG)
     if config:
         cfg.update(config)
@@ -144,14 +136,11 @@ def train_model(
         batch_size=cfg["batch_size"],
         val_size=cfg["val_size"],
         split_seed=cfg["split_seed"],
-        augment=cfg["augment"],
         num_workers=cfg["num_workers"],
         num_classes=cfg["num_classes"],
     )
     model = build_model(cfg).to(device)
-    optimizer = torch.optim.Adam(
-        model.parameters(), lr=cfg["lr"], weight_decay=cfg["weight_decay"]
-    )
+    optimizer = torch.optim.Adam(model.parameters(), lr=cfg["lr"])
     if cfg["scheduler"] == "cosine":
         scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
             optimizer, T_max=cfg["epochs"], eta_min=cfg["lr_min"]
@@ -166,22 +155,20 @@ def train_model(
     best_val_loss = float("inf")
     best_epoch = 0
     best_state = None
+    warmup = int(cfg.get("kl_warmup_epochs", 0))
 
     for epoch in range(1, cfg["epochs"] + 1):
-        warmup = int(cfg.get("kl_warmup_epochs", 0))
-        beta_eff = (
-            cfg["beta"] * min(1.0, epoch / warmup) if warmup > 0 else cfg["beta"]
-        )
+        kl_weight = min(1.0, epoch / warmup) if warmup > 0 else 1.0
         train_metrics = _train_epoch(
             model,
             train_loader,
             optimizer,
-            beta_eff,
             device,
+            kl_weight=kl_weight,
             free_bits=float(cfg.get("free_bits", 0.0)),
             adv_weight=float(cfg.get("adv_weight", 0.0)),
         )
-        val_metrics = _validate(model, val_loader, cfg["beta"], device)
+        val_metrics = _validate(model, val_loader, device)
         lr = optimizer.param_groups[0]["lr"]
         if scheduler is not None:
             scheduler.step()
@@ -189,7 +176,7 @@ def train_model(
         row = {
             "epoch": epoch,
             "lr": lr,
-            "beta_eff": beta_eff,
+            "kl_weight": kl_weight,
             "train": train_metrics,
             "val": val_metrics,
         }

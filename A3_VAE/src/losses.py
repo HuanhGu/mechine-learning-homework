@@ -29,18 +29,16 @@ def vae_loss(
     x: torch.Tensor,
     mu: torch.Tensor,
     logvar: torch.Tensor,
-    beta: float = 1.0,
+    kl_weight: float = 1.0,
     free_bits: float = 0.0,
 ) -> tuple[torch.Tensor, dict[str, torch.Tensor]]:
     """Return total loss and detached components.
 
-    L = E_q[ -log p(x|z) ] + beta * KL(q(z|x) || p(z))
+    L = E_q[ -log p(x|z) ] + kl_weight * KL(q(z|x) || p(z))
     Both terms are summed over pixels/latent dims and averaged over the batch.
-
     With ``free_bits > 0`` each latent dimension is allowed to use up to
-    ``free_bits`` nats without penalty (Kingma et al., 2016), which prevents
-    posterior collapse (especially in conditional VAEs). The logged ``kl`` is
-    always the un-clamped value so reports stay comparable.
+    ``free_bits`` nats without penalty (helps avoid posterior collapse in CVAE).
+    Logged ``kl`` is always the un-clamped value.
     """
     recon = bernoulli_reconstruction(logits, x).mean()
     kl_dim = kl_per_dim(mu, logvar)
@@ -49,12 +47,11 @@ def vae_loss(
         kl_penalty = kl_dim.clamp_min(free_bits).sum(dim=1).mean()
     else:
         kl_penalty = kl
-    loss = recon + beta * kl_penalty
+    loss = recon + kl_weight * kl_penalty
     num_pixels = x[0].numel()
     parts = {
         "recon": recon.detach(),
         "kl": kl.detach(),
-        "kl_penalty": kl_penalty.detach(),
         "recon_pixel": (recon / num_pixels).detach(),
     }
     return loss, parts

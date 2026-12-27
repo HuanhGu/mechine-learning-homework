@@ -1,10 +1,10 @@
-"""CIFAR-10 loading, deterministic train/val/test split and optional augmentation."""
+"""CIFAR-10 loading and deterministic stratified train/val/test split."""
 
 from __future__ import annotations
 
 import numpy as np
 import torch
-from torch.utils.data import DataLoader, Dataset
+from torch.utils.data import DataLoader, Subset
 from torchvision import datasets, transforms
 
 CLASS_NAMES = [
@@ -19,23 +19,6 @@ CLASS_NAMES = [
     "ship",
     "truck",
 ]
-
-
-class HorizontalFlipDataset(Dataset):
-    """Wrap a subset and randomly horizontal-flip images with probability 0.5."""
-
-    def __init__(self, subset: Dataset, p: float = 0.5):
-        self.subset = subset
-        self.p = p
-
-    def __len__(self) -> int:
-        return len(self.subset)
-
-    def __getitem__(self, index: int):
-        x, y = self.subset[index]
-        if torch.rand(1).item() < self.p:
-            x = torch.flip(x, dims=[2])
-        return x, y
 
 
 def stratified_split_indices(
@@ -60,28 +43,20 @@ def get_cifar10_datasets(
     data_dir: str = "data",
     val_size: int = 5000,
     split_seed: int = 42,
-    augment: bool = False,
     num_classes: int = 10,
 ):
-    """Load CIFAR-10 as tensors in [0, 1].
-
-    The official test set is kept untouched for final evaluation only.
-    The 50k training images are split in a stratified way into train/val.
-    """
+    """Load CIFAR-10 as tensors in [0, 1]; test set is kept for final evaluation."""
     train_base = datasets.CIFAR10(
         root=data_dir, train=True, download=False, transform=transforms.ToTensor()
     )
     test_set = datasets.CIFAR10(
         root=data_dir, train=False, download=False, transform=transforms.ToTensor()
     )
-
     train_idx, val_idx = stratified_split_indices(
         train_base.targets, val_size=val_size, num_classes=num_classes, seed=split_seed
     )
-    train_set = torch.utils.data.Subset(train_base, train_idx.tolist())
-    val_set = torch.utils.data.Subset(train_base, val_idx.tolist())
-    if augment:
-        train_set = HorizontalFlipDataset(train_set, p=0.5)
+    train_set = Subset(train_base, train_idx.tolist())
+    val_set = Subset(train_base, val_idx.tolist())
     return train_set, val_set, test_set
 
 
@@ -90,7 +65,6 @@ def make_loaders(
     batch_size: int = 128,
     val_size: int = 5000,
     split_seed: int = 42,
-    augment: bool = False,
     num_workers: int = 4,
     num_classes: int = 10,
 ):
@@ -99,7 +73,6 @@ def make_loaders(
         data_dir=data_dir,
         val_size=val_size,
         split_seed=split_seed,
-        augment=augment,
         num_classes=num_classes,
     )
     pin = torch.cuda.is_available()

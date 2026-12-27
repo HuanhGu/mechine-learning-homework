@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""Train a small CIFAR-10 classifier used to evaluate generated samples.
+"""Train a blur-robust small CIFAR-10 classifier for semantic evaluation.
 
-The classifier is trained on the same 45k/5k stratified split as the generative
-models and evaluated on the official 10k test set. It is only an auxiliary
-semantic evaluator (class-conditional accuracy / predicted class distribution).
+Training adds random Gaussian blur augmentation so the classifier remains
+meaningful on blurry VAE/CVAE samples. It is only an auxiliary evaluator.
 """
 
 from __future__ import annotations
@@ -73,11 +72,11 @@ def main(argv=None):
     p.add_argument("--lr", type=float, default=1e-3)
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--num-workers", type=int, default=4)
-    p.add_argument("--blur-prob", type=float, default=0.0)
+    p.add_argument("--blur-prob", type=float, default=0.5)
     p.add_argument("--blur-max", type=float, default=2.0)
     p.add_argument("--device", default=None)
-    p.add_argument("--save-checkpoint", default="checkpoints/cifar_classifier.pt")
-    p.add_argument("--save-result", default="results/classifier.json")
+    p.add_argument("--save-checkpoint", default="checkpoints/cifar_classifier_blur.pt")
+    p.add_argument("--save-result", default="results/classifier_blur.json")
     args = p.parse_args(argv)
 
     set_seed(args.seed)
