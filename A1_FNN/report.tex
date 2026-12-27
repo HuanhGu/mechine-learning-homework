@@ -33,16 +33,23 @@
 \setlength{\parindent}{2em}
 \setlength{\emergencystretch}{2em}
 
+% 页面样式：删除页眉，页码居中放在页面底部
+\pagestyle{plain}
+
+% 一级、二级、三级标题统一左对齐
+\ctexset{
+  section/format = {\raggedright\Large\bfseries},
+  subsection/format = {\raggedright\large\bfseries},
+  subsubsection/format = {\raggedright\normalsize\bfseries}
+}
+
 \title{A1：全连接神经网络 CIFAR-10 图像分类实验报告}
-\author{纯 NumPy 实现}
+\author{2026018033 肖勋鹏}
 \date{\today}
 
 \begin{document}
 \maketitle
 
-\begin{abstract}
-本实验仅使用 NumPy 从零实现全连接神经网络（MLP）完成 CIFAR-10 图像分类，包括数据加载与划分、前向传播、反向传播、交叉熵与 MSE 损失、L1/L2 正则化、Dropout、SGD/Momentum/Adam 优化器及训练/验证/测试评估流程。实验严格划分 45,000 张训练集、5,000 张验证集与 10,000 张官方测试集，所有超参数和模型选择仅依据验证集，测试集仅在最终模型确定后评估一次。最终单隐藏层 MLP（512 个 ReLU 单元）配合数据增强与余弦退火在测试集上取得 59.85\% 准确率（验证准确率 59.62\%）。此外，本报告完成了不同损失函数、不同优化算法与批大小、不同正则化方法、输入归一化、Early stopping、数据增强等附加题实验，并对训练过程和结果进行了分析。数值梯度检验与单元测试共 10 项，全部通过。
-\end{abstract}
 
 \newpage
 \tableofcontents
@@ -70,14 +77,12 @@
 \end{tabular}
 \end{table}
 
-\section{项目结构与运行方式}
+\section{代码结构与运行方式}
 
-\subsection{项目结构}
+\subsection{代码结构}
 
 \begin{lstlisting}
 A1_FNN/
-|-- README.md                    # 项目说明与实验报告
-|-- report.tex / report.pdf      # LaTeX 实验报告与编译结果
 |-- requirements.txt
 |-- train.py                     # 单次训练/评估入口
 |-- src/
