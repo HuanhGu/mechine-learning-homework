@@ -1,0 +1,59 @@
+{
+  "checkpoints": [
+    "checkpoints/aug_none.pt",
+    "checkpoints/aug_cutout.pt",
+    "checkpoints/aug_mixup.pt"
+  ],
+  "names": [
+    "no_aug",
+    "cutout",
+    "mixup"
+  ],
+  "corruptions": [
+    "clean",
+    "noise_0.10",
+    "noise_0.20",
+    "blur",
+    "brightness_0.6",
+    "contrast_0.5",
+    "shift_4px",
+    "occlusion_12px"
+  ],
+  "accuracy": {
+    "no_aug": {
+      "clean": 0.8249,
+      "noise_0.10": 0.3128,
+      "noise_0.20": 0.1499,
+      "blur": 0.505,
+      "brightness_0.6": 0.791,
+      "contrast_0.5": 0.7523,
+      "shift_4px": 0.65,
+      "occlusion_12px": 0.4432
+    },
+    "cutout": {
+      "clean": 0.8567,
+      "noise_0.10": 0.3099,
+      "noise_0.20": 0.1703,
+      "blur": 0.475,
+      "brightness_0.6": 0.8138,
+      "contrast_0.5": 0.7601,
+      "shift_4px": 0.8228,
+      "occlusion_12px": 0.6989
+    },
+    "mixup": {
+      "clean": 0.8701,
+      "noise_0.10": 0.3126,
+      "noise_0.20": 0.17,
+      "blur": 0.4885,
+      "brightness_0.6": 0.8428,
+      "contrast_0.5": 0.8129,
+      "shift_4px": 0.827,
+      "occlusion_12px": 0.5726
+    }
+  },
+  "mean_corrupted_accuracy": {
+    "no_aug": 0.5148857142857143,
+    "cutout": 0.5786857142857142,
+    "mixup": 0.5752
+  }
+}

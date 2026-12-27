@@ -2,6 +2,8 @@
 
 本项目严格围绕作业要求实现：使用 **NumPy 从零编写** 全连接神经网络的前向传播、反向传播、损失、优化器与评估代码，不使用 PyTorch/TensorFlow（仅用 Matplotlib 画图）。
 
+实验报告 LaTeX 源码见 `report.tex`，编译后的 PDF 见 `report.pdf`。
+
 **要求与附加题对应关系：**
 
 | 要求 | 实现/实验 | 报告位置 |
@@ -17,6 +19,7 @@
 ```text
 .
 ├── README.md
+├── report.tex / report.pdf        # 实验报告 LaTeX 源码与编译结果
 ├── requirements.txt
 ├── train.py                      # 单次训练/评估入口
 ├── src/

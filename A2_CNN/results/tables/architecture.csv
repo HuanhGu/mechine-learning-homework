@@ -1,0 +1,5 @@
+run,arch,kernel_size,norm,dropout,optimizer,lr,weight_decay,label_smoothing,mixup_alpha,augment,lr_schedule,epochs,num_parameters,best_epoch,epochs_run,best_val_accuracy,best_val_loss,final_train_accuracy,train_val_gap,train_time_sec
+resnet18,resnet18,3,batch,0.0,adamw,0.001,0.0005,0.0,0.0,basic,cosine,20,11173962,20,20,0.9132,0.30582411639450857,0.9757555555555556,0.06255555555555559,403.6227459420006
+resnet18_w32,resnet18_w32,3,batch,0.0,adamw,0.001,0.0005,0.0,0.0,basic,cosine,20,2797610,19,20,0.9008,0.32542070438569554,0.9477777777777778,0.04897777777777779,154.16282623499865
+simplecnn_1block,simplecnn,3,batch,0.0,adamw,0.001,0.0005,0.0,0.0,basic,cosine,20,94762,19,20,0.7598,0.6978928009436222,0.7557777777777778,-0.0030222222222222594,41.258479489999445
+simplecnn_2block,simplecnn,3,batch,0.0,adamw,0.001,0.0005,0.0,0.0,basic,cosine,20,288746,19,20,0.8642,0.42141713144453663,0.8900666666666667,0.02846666666666664,48.491506737002055

@@ -1,0 +1,44 @@
+{
+  "samples": {
+    "airplane": 3,
+    "automobile": 6
+  },
+  "stats": {
+    "k1": {
+      "kernel_size": 1,
+      "num_parameters": 34026,
+      "theoretical_receptive_field": 8,
+      "activation_mean": 0.4497523307800293,
+      "activation_std": 0.6415365934371948,
+      "activation_sparsity": 0.48628801107406616,
+      "val_accuracy": 0.4032
+    },
+    "k3": {
+      "kernel_size": 3,
+      "num_parameters": 288746,
+      "theoretical_receptive_field": 36,
+      "activation_mean": 0.3920028805732727,
+      "activation_std": 0.6424806118011475,
+      "activation_sparsity": 0.48827165365219116,
+      "val_accuracy": 0.835
+    },
+    "k5": {
+      "kernel_size": 5,
+      "num_parameters": 798186,
+      "theoretical_receptive_field": 64,
+      "activation_mean": 0.385615736246109,
+      "activation_std": 0.6875981092453003,
+      "activation_sparsity": 0.5266835689544678,
+      "val_accuracy": 0.8582
+    },
+    "k7": {
+      "kernel_size": 7,
+      "num_parameters": 1562346,
+      "theoretical_receptive_field": 92,
+      "activation_mean": 0.3901458978652954,
+      "activation_std": 0.7109077572822571,
+      "activation_sparsity": 0.5386626124382019,
+      "val_accuracy": 0.8406
+    }
+  }
+}

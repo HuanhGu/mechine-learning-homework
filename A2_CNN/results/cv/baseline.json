@@ -1,0 +1,83 @@
+{
+  "name": "baseline",
+  "config": {
+    "arch": "simplecnn",
+    "kernel_size": 3,
+    "channels": [
+      32,
+      64,
+      128
+    ],
+    "blocks_per_stage": 2,
+    "norm": "batch",
+    "dropout": 0.2,
+    "optimizer": "adam",
+    "lr": 0.001,
+    "momentum": 0.9,
+    "nesterov": true,
+    "weight_decay": 0.0001,
+    "label_smoothing": 0.0,
+    "mixup_alpha": 0.0,
+    "epochs": 15,
+    "batch_size": 128,
+    "seed": 0,
+    "augment": "basic",
+    "cutout_size": 16,
+    "lr_schedule": "cosine",
+    "lr_min": 0.0,
+    "warmup_epochs": 0,
+    "early_stop_patience": 0,
+    "grad_clip": 0.0,
+    "num_workers": 4,
+    "device": "auto"
+  },
+  "n_splits": 5,
+  "folds": [
+    {
+      "fold": 0,
+      "train_size": 40000,
+      "val_size": 10000,
+      "best_epoch": 13,
+      "val_accuracy": 0.7575,
+      "val_loss": 0.698833749194742
+    },
+    {
+      "fold": 1,
+      "train_size": 40000,
+      "val_size": 10000,
+      "best_epoch": 14,
+      "val_accuracy": 0.7557,
+      "val_loss": 0.685817786612241
+    },
+    {
+      "fold": 2,
+      "train_size": 40000,
+      "val_size": 10000,
+      "best_epoch": 15,
+      "val_accuracy": 0.7495,
+      "val_loss": 0.7132896601732086
+    },
+    {
+      "fold": 3,
+      "train_size": 40000,
+      "val_size": 10000,
+      "best_epoch": 15,
+      "val_accuracy": 0.7522,
+      "val_loss": 0.7081999335863333
+    },
+    {
+      "fold": 4,
+      "train_size": 40000,
+      "val_size": 10000,
+      "best_epoch": 15,
+      "val_accuracy": 0.7436,
+      "val_loss": 0.7134555718761995
+    }
+  ],
+  "mean_accuracy": 0.7516999999999999,
+  "std_accuracy": 0.005484979489478489,
+  "mean_loss": 0.7039193402885449,
+  "std_loss": 0.01173238646743336,
+  "min_accuracy": 0.7436,
+  "max_accuracy": 0.7575
+}

@@ -1,0 +1,4 @@
+name,model,latent_dim,beta,epochs,params,best_epoch,best_val_loss,test_elbo,test_recon,test_kl,test_mse,test_psnr,test_ssim,active_units,fid,is_mean,is_std,diversity,confidence,marginal_entropy,cond_acc,confidence_blur,marginal_entropy_blur,cond_acc_blur,within_class_div
+vae_b1_z128,vae,128,1,50,7749827,50,1823.51,1825.66,1792.49,33.1619,0.0130287,19.4165,0.611593,69,160.595,2.57546,0.048049,0.268249,0.631593,1.01025,,0.646539,2.12722,,
+cvae_z128,cvae,128,1,50,8030493,50,1827.11,1829.2,1775.51,53.6924,0.0101618,20.4356,0.670596,128,144.687,2.55979,0.221951,0.259022,0.64264,1.17566,0.188,0.717996,2.26737,0.5906,0.243554
+cgan_z128,cgan,128,,40,2978276,,,,,,,,,,87.587,3.42347,0.153254,0.354174,0.71732,2.05432,0.3177,0.683665,2.21363,0.3749,0.336664

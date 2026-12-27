@@ -1,0 +1,9 @@
+run,optimizer,lr,dropout,weight_decay,kernel_size,norm,augment,epochs,num_parameters,best_epoch,best_val_accuracy,best_val_loss
+baseline,adam,0.001,0.2,0.0001,3,batch,basic,15,288746,15,0.7642,0.6585485287642976
+trial_01,adam,0.001,0.0,0.0001,3,batch,basic,15,288746,15,0.8506,0.44460661475428925
+trial_02,adamw,0.001,0.0,0.0005,3,batch,basic,15,288746,14,0.851,0.451357385255217
+trial_03,adamw,0.001,0.2,0.0005,3,batch,basic,15,288746,15,0.7564,0.6804266113278286
+trial_04,adamw,0.001,0.0,0.0005,5,batch,basic,15,798186,14,0.8686,0.39148042071252953
+trial_05,adamw,0.001,0.2,0.001,5,batch,basic,15,798186,15,0.82,0.5218623260558148
+trial_06,sgd,0.05,0.2,0.0005,3,batch,basic,15,288746,14,0.7984,0.5748704456681196
+trial_07,sgd,0.1,0.0,0.0005,3,batch,basic,15,288746,14,0.8798,0.3578341015434925

@@ -1,0 +1,578 @@
+\documentclass[UTF8,a4paper,11pt,fontset=fandol]{ctexart}
+
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{array}
+\usepackage{hyperref}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!45!black,
+  urlcolor=blue!45!black,
+  citecolor=blue!45!black
+}
+\captionsetup{font=small,labelfont=bf}
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  breaklines=true,
+  frame=single,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  backgroundcolor=\color{gray!5},
+  rulecolor=\color{gray!40}
+}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\parskip}{0.3em}
+\setlength{\parindent}{2em}
+\setlength{\emergencystretch}{2em}
+
+\title{A1：全连接神经网络 CIFAR-10 图像分类实验报告}
+\author{纯 NumPy 实现}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+本实验仅使用 NumPy 从零实现全连接神经网络（MLP）完成 CIFAR-10 图像分类，包括数据加载与划分、前向传播、反向传播、交叉熵与 MSE 损失、L1/L2 正则化、Dropout、SGD/Momentum/Adam 优化器及训练/验证/测试评估流程。实验严格划分 45,000 张训练集、5,000 张验证集与 10,000 张官方测试集，所有超参数和模型选择仅依据验证集，测试集仅在最终模型确定后评估一次。最终单隐藏层 MLP（512 个 ReLU 单元）配合数据增强与余弦退火在测试集上取得 59.85\% 准确率（验证准确率 59.62\%）。此外，本报告完成了不同损失函数、不同优化算法与批大小、不同正则化方法、输入归一化、Early stopping、数据增强等附加题实验，并对训练过程和结果进行了分析。数值梯度检验与单元测试共 10 项，全部通过。
+\end{abstract}
+
+\newpage
+\tableofcontents
+\newpage
+
+\section{任务与完成情况}
+
+本实验对应作业 A1（全连接网络，30 分）：使用 CIFAR-10 数据集训练全连接神经网络分类器，要求前馈、反馈、评估代码均用 NumPy 手写而非使用 PyTorch。表~\ref{tab:requirements} 给出了作业要求、附加题与项目实现及报告章节的对应关系。
+
+\begin{table}[H]
+\centering
+\small
+\caption{作业要求、附加题与实现对应关系}
+\label{tab:requirements}
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.29\linewidth}>{\raggedright\arraybackslash}p{0.43\linewidth}>{\raggedright\arraybackslash}p{0.14\linewidth}}
+\toprule
+要求 & 实现/实验 & 报告位置 \\
+\midrule
+前馈、反馈、评估用 NumPy 手写 & \texttt{src/layers.py}、\texttt{src/losses.py}、\texttt{src/model.py}、\texttt{src/optim.py}、\texttt{src/trainer.py} & 第 4、5 节 \\
+训练/验证/测试划分，验证集调参 & 45,000/5,000/10,000 分层划分；验证集选模型，测试集最终仅评估一次 & 第 3、7 节 \\
+附加题 1：不同损失函数和正则化方法 & 交叉熵 vs MSE(softmax)；L1、L2、Dropout & 6.2、6.4 \\
+附加题 2：不同优化算法 & SGD、Momentum、Adam；Full-batch GD / Mini-batch GD / Online GD & 6.3 \\
+附加题 3：更多优化策略 & 输入归一化、Early stopping、L1/L2、Dropout、数据增强、余弦退火 & 6.4--6.7 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{项目结构与运行方式}
+
+\subsection{项目结构}
+
+\begin{lstlisting}
+A1_FNN/
+|-- README.md                    # 项目说明与实验报告
+|-- report.tex / report.pdf      # LaTeX 实验报告与编译结果
+|-- requirements.txt
+|-- train.py                     # 单次训练/评估入口
+|-- src/
+|   |-- data.py                  # CIFAR-10 加载、划分、标准化、数据增强
+|   |-- layers.py                # Linear、ReLU、Dropout
+|   |-- losses.py                # 交叉熵、MSE(softmax)
+|   |-- model.py                 # MLP 前向/反向/评估/参数读写
+|   |-- optim.py                 # SGD、Momentum、Adam
+|   |-- trainer.py               # 训练循环、验证集选模型、测试评估
+|   `-- utils.py                 # JSON/检查点读写
+|-- scripts/
+|   |-- run_experiments.py       # 批量运行验证集实验
+|   |-- summarize_results.py     # 汇总 CSV 表格与图片
+|   `-- evaluate_final.py        # 从检查点复核测试集
+|-- tests/test_core.py           # 梯度检验与单元测试
+|-- results/                     # 实验 JSON、CSV 表格、图片
+|-- checkpoints/                 # 最终模型（gitignore）
+`-- data/                        # CIFAR-10 数据（自动下载，gitignore）
+\end{lstlisting}
+
+\subsection{环境与运行命令}
+
+实验环境为 Python 3.13、NumPy 2.5.5、Matplotlib 3.11.2，所有训练在 CPU 上完成。
+
+\begin{lstlisting}[language=bash]
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+
+# 梯度检验与单元测试（10 passed）
+pytest -q
+
+# 运行全部验证集实验（不读取测试集）
+python scripts/run_experiments.py --study all --jobs 4 --threads 4
+
+# 生成表格与图片
+python scripts/summarize_results.py
+
+# 训练最终模型（仅最终步骤使用 --evaluate-test）
+python train.py \
+  --hidden 512 --dropout 0.0 \
+  --optimizer adam --lr 1e-3 --weight-decay 1e-4 \
+  --epochs 60 --batch-size 128 --seed 0 \
+  --lr-schedule cosine --augment --max-shift 4 \
+  --evaluate-test \
+  --save-checkpoint checkpoints/final_model.npz \
+  --save-result results/final/final.json
+\end{lstlisting}
+
+常用可选参数包括：
+\begin{itemize}
+  \item \texttt{--loss}：\texttt{cross\_entropy} 或 \texttt{mse}；
+  \item \texttt{--l1-weight-decay}：L1 正则化强度；
+  \item \texttt{--normalization}：\texttt{standard}、\texttt{unit} 或 \texttt{none}；
+  \item \texttt{--early-stop-patience}：Early stopping 的 patience；
+  \item \texttt{--lr-schedule}：\texttt{constant} 或 \texttt{cosine}。
+\end{itemize}
+
+\section{数据划分与预处理}
+
+CIFAR-10 包含 50,000 张训练图像与 10,000 张测试图像，每张图像尺寸为 $3\times 32\times 32$，共 10 个类别。
+
+\begin{enumerate}
+  \item \textbf{划分}：保留官方测试集完全不参与训练和调参；对 50,000 张训练图像按类别分层抽样，得到 45,000 张训练集和 5,000 张验证集（每类 500 张），划分随机种子为 42。
+  \item \textbf{展平}：每张图像展平为 3,072 维向量，作为全连接网络输入。
+  \item \textbf{标准化}：按通道计算训练集均值与标准差（只在训练集上统计，避免验证/测试信息泄漏），对所有划分做 $(x-\mu)/\sigma$ 标准化。\texttt{--normalization} 另支持缩放至 $[0,1]$ 和保留原始 $[0,255]$ 像素，用于归一化消融实验。
+  \item \textbf{数据增强}：训练时对每个 mini-batch 随机水平翻转（概率 0.5）和随机平移（4 像素零填充后裁剪 $32\times 32$）；验证/测试时不增强。
+\end{enumerate}
+
+\section{模型与 NumPy 实现}
+
+\subsection{网络结构}
+
+网络结构为：
+
+\begin{center}
+输入 3072 $\rightarrow$ [Linear $\rightarrow$ ReLU $\rightarrow$ (Dropout)]$^{\times L}$ $\rightarrow$ Linear $\rightarrow$ 10 类 logits
+\end{center}
+
+线性层权重采用 He 正态初始化 $W\sim\mathcal{N}(0,2/\text{fan\_in})$，偏置初始化为 0；Dropout 仅在训练模式启用，评估模式自动关闭。当隐藏层为空时，模型退化为单层 Softmax 线性分类器。
+
+\subsection{前向传播与反向传播}
+
+对线性层 $Z = AW+b$，给定上游梯度 $\partial J/\partial Z$，反向传播为
+\begin{equation}
+\frac{\partial J}{\partial W} = A^\top \frac{\partial J}{\partial Z}, \qquad
+\frac{\partial J}{\partial b} = \sum_i \frac{\partial J}{\partial Z_i}, \qquad
+\frac{\partial J}{\partial A} = \frac{\partial J}{\partial Z} W^\top .
+\end{equation}
+ReLU 的导数为 $\partial A/\partial Z = \mathbf{1}[Z>0]$；Dropout 在训练时对保留的激活乘以 $1/(1-p)$ 并在反向时使用同一掩码。
+
+\subsection{损失函数}
+
+Softmax 交叉熵（数值稳定：计算前减去每行最大值）：
+\begin{equation}
+P_{i,:} = \operatorname{softmax}(S_{i,:}), \qquad
+L_{\mathrm{CE}} = -\frac{1}{N}\sum_{i=1}^{N}\log P_{i,y_i}, \qquad
+\frac{\partial L_{\mathrm{CE}}}{\partial S} = \frac{P-Y}{N},
+\end{equation}
+其中 $Y$ 为 one-hot 标签，$N$ 为批大小。
+
+MSE（softmax 概率均方误差）：
+\begin{equation}
+L_{\mathrm{MSE}} = \frac{1}{2N}\sum_{i=1}^{N}\left\lVert P_i - Y_i \right\rVert_2^2 ,
+\end{equation}
+其梯度经 softmax Jacobian 反传。两种损失通过 \texttt{--loss} 切换。
+
+\subsection{正则化与优化策略}
+
+正则化只作用于权重矩阵 $W$，不作用于偏置 $b$：
+\begin{align}
+\text{L2:}\quad & J = L + \frac{\lambda_2}{2}\sum_l \lVert W_l\rVert_2^2,
+&& \frac{\partial J}{\partial W_l} = \frac{\partial L}{\partial W_l} + \lambda_2 W_l,\\
+\text{L1:}\quad & J = L + \lambda_1 \sum_l \lVert W_l\rVert_1,
+&& \frac{\partial J}{\partial W_l} = \frac{\partial L}{\partial W_l} + \lambda_1 \operatorname{sign}(W_l).
+\end{align}
+Dropout 在隐藏层后随机置零（\texttt{--dropout}），Early stopping 在验证准确率连续 $N$ 个 epoch 未提升时停止（\texttt{--early-stop-patience N}），学习率支持常数与余弦退火两种策略。
+
+\subsection{优化器}
+
+本项目实现了三种一阶优化器（\texttt{src/optim.py}）：
+
+\begin{table}[H]
+\centering
+\small
+\caption{优化器更新公式}
+\label{tab:optimizers}
+\begin{tabular}{p{0.15\linewidth}p{0.78\linewidth}}
+\toprule
+优化器 & 更新公式 \\
+\midrule
+SGD & $\theta \leftarrow \theta - \eta g$ \\
+Momentum & $v \leftarrow \mu v + g,\quad \theta \leftarrow \theta - \eta v,\quad \mu=0.9$ \\
+Adam & $m \leftarrow \beta_1 m + (1-\beta_1)g,\quad v \leftarrow \beta_2 v + (1-\beta_2)g^2$；偏差修正后 $\theta \leftarrow \theta - \eta\,\hat m/(\sqrt{\hat v}+\epsilon)$，$\beta_1=0.9,\beta_2=0.999,\epsilon=10^{-8}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{训练与模型选择流程}
+
+每个 epoch 随机打乱训练集，按 \texttt{--batch-size} 分块（默认 128）计算梯度并更新参数；每 epoch 在 5,000 张验证集上以评估模式计算损失和准确率，保存验证准确率最高的参数（准确率相同时取验证损失更低者）。支持 full-batch GD（batch size 45,000）、mini-batch GD（如 128）和 online GD（batch size 1）。测试集只在最终模型确定后评估一次。
+
+\section{梯度检验}
+
+\texttt{tests/test\_core.py} 使用中心差分对解析梯度进行数值检验（相对误差阈值 $10^{-6}$），覆盖：
+\begin{itemize}
+  \item 交叉熵损失与 MSE 损失对 logits 的梯度；
+  \item 无隐藏层、1 隐藏层、2 隐藏层 MLP 的所有参数梯度（含 L1+L2 正则项）；
+  \item Dropout 训练/评估模式行为；
+  \item SGD、Momentum、Adam 在二次函数上的下降；
+  \item 数据增强与参考循环实现的一致性；
+  \item 模型参数存取一致性。
+\end{itemize}
+全部 \textbf{10 项测试通过}（\texttt{pytest -q} 输出 \texttt{10 passed}）。
+
+\section{验证集实验与结果分析}
+
+以下实验只使用 45,000 张训练图像训练、5,000 张验证图像调参，不读取测试集。除特别说明外：MLP 默认 1 个 512 隐藏层、ReLU、Adam（$\text{lr}=10^{-3}$）、weight decay $10^{-4}$、batch size 128、常数学习率、20 epochs、随机种子 0。原始结果在 \texttt{results/studies/}，汇总表格在 \texttt{results/tables/}。
+
+\subsection{线性分类器与 MLP}
+
+\begin{table}[H]
+\centering
+\small
+\caption{线性分类器与 MLP 验证集结果}
+\label{tab:arch}
+\begin{tabular}{lrrrr}
+\toprule
+模型 & 参数量 & 最佳 epoch & 验证准确率 & 验证损失 \\
+\midrule
+线性 Softmax & 30,730 & 7 & 37.72\% & 1.8795 \\
+MLP 512 & 1,578,506 & 13 & \textbf{52.02\%} & 1.6363 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{results/figures/classifier_comparison.png}
+\caption{线性分类器与 MLP 的验证准确率曲线及最佳准确率}
+\label{fig:classifier}
+\end{figure}
+
+非线性隐藏层带来约 14.3 个百分点的提升。线性模型只能学习原始像素的线性分类边界，而 MLP 能组合非线性特征；但全连接网络丢失了图像局部空间结构，参数多，上限低于卷积神经网络。
+
+\subsection{不同损失函数（附加题 1）}
+
+固定 MLP 256、20 epochs，比较交叉熵与 MSE（softmax 概率）：
+
+\begin{table}[H]
+\centering
+\small
+\caption{不同损失函数对比（MLP 256，验证集）}
+\label{tab:loss}
+\begin{tabular}{lrrr}
+\toprule
+损失函数 & 最佳 epoch & 验证准确率 & 验证损失（各自尺度） \\
+\midrule
+交叉熵 & 13 & \textbf{51.84\%} & 1.5902 \\
+MSE（softmax 概率） & 20 & 50.84\% & 0.3376 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{results/figures/loss_comparison.png}
+\caption{交叉熵与 MSE 损失的验证准确率对比}
+\label{fig:loss}
+\end{figure}
+
+交叉熵准确率更高、前期收敛更快：其梯度 $(P-Y)/N$ 对错误类别直接惩罚，且当 softmax 置信度高但预测错误时仍保持较大梯度；MSE 在 softmax 饱和时梯度变小，前期收敛较慢（第 1 epoch 约 36\%），到第 20 epoch 达到 50.84\% 且仍在上升。需要注意，不同损失函数的验证损失数值尺度不同，不能直接比较大小。
+
+\subsection{不同优化算法与 batch size（附加题 2）}
+
+\paragraph{优化器对比.} 固定 MLP 256、20 epochs；学习率经验证集简单调参：SGD 与 Momentum 为 0.02，Adam 为 $3\times 10^{-4}$。
+
+\begin{table}[H]
+\centering
+\small
+\caption{SGD、Momentum、Adam 对比（MLP 256，20 epochs）}
+\label{tab:opt}
+\begin{tabular}{lrrrr}
+\toprule
+优化器 & 学习率 & 最佳 epoch & 验证准确率 & 验证损失 \\
+\midrule
+SGD & 0.02 & 19 & 51.78\% & 1.4825 \\
+Momentum & 0.02 & 15 & 49.94\% & 1.8213 \\
+Adam & $3\times 10^{-4}$ & 10 & \textbf{51.90\%} & 1.4580 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{results/figures/optimizer_comparison.png}
+\caption{SGD、Momentum、Adam 的验证准确率曲线与最佳准确率}
+\label{fig:opt}
+\end{figure}
+
+Adam 在前 10 个 epoch 收敛最快；SGD 调好学习率后最终准确率接近 Adam；Momentum 曲线波动较大，在当前学习率下未超过 SGD。不同优化器对学习率尺度较敏感，因此学习率本身对训练过程的影响不亚于优化器种类。
+
+\paragraph{Batch size 对比.} 固定 MLP 256、Adam、常数学习率；full-batch 与 mini-batch 使用 $\text{lr}=10^{-3}$，online GD（batch size 1）因单样本噪声大使用更保守的 $\text{lr}=10^{-4}$。
+
+\begin{table}[H]
+\centering
+\small
+\caption{Full-batch GD、Mini-batch GD 与 Online GD 对比（MLP 256）}
+\label{tab:batch}
+\begin{tabular}{lrrrrrrr}
+\toprule
+方法 & Batch size & Epochs & 更新次数 & 最佳 epoch & 验证准确率 & 验证损失 & 时间 \\
+\midrule
+Full-batch GD & 45,000 & 40 & 40 & 40 & 44.38\% & 1.5936 & 31.7 s \\
+Mini-batch GD & 128 & 20 & $\approx$7,040 & 13 & \textbf{51.84\%} & 1.5902 & 49.4 s \\
+Online GD & 1 & 1 & 45,000 & 1 & 43.44\% & 1.7383 & 89.4 s \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{results/figures/batch_size_comparison.png}
+\caption{不同 batch size 的验证准确率曲线与最佳准确率}
+\label{fig:batch}
+\end{figure}
+
+\begin{itemize}
+  \item \textbf{Full-batch GD}：每个 epoch 只更新 1 次参数，40 epochs 仅 40 次更新；验证准确率曲线平滑但只有 44.38\% 且仍在上升，梯度方向准确但每 epoch 的更新效率低。
+  \item \textbf{Mini-batch GD}：20 epochs 达到 51.84\%，同时利用 BLAS 大矩阵乘法效率，在更新次数、梯度噪声与计算速度之间最平衡。
+  \item \textbf{Online GD}：1 个 epoch 更新 45,000 次，达到 43.44\%；单样本梯度噪声大、对学习率敏感，且 Python 逐样本循环无法利用大矩阵计算，约 89.4 s/epoch，在纯 NumPy 中效率最低。
+\end{itemize}
+
+\subsection{正则化方法（附加题 1、3）}
+
+固定 MLP 512、20 epochs：
+
+\begin{table}[H]
+\centering
+\small
+\caption{L1、L2、Dropout 正则化对比（MLP 512，20 epochs）}
+\label{tab:reg}
+\begin{tabular}{lrrr}
+\toprule
+配置 & 最佳 epoch & 验证准确率 & 验证损失 \\
+\midrule
+基线（无 Dropout，L2=$10^{-4}$） & 13 & \textbf{52.02\%} & 1.6363 \\
+Dropout 0.3 & 18 & 51.34\% & 1.4614 \\
+L2（weight decay=$10^{-3}$） & 19 & 51.12\% & 1.4659 \\
+L1=$10^{-4}$ & 10 & 50.38\% & 1.4231 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{results/figures/regularization.png}
+\caption{正则化方法对比}
+\label{fig:reg}
+\end{figure}
+
+三种正则化都把验证损失从 1.64 降到约 1.42--1.47，说明它们抑制了过拟合、改善了输出校准；但在固定 20 epochs 的预算下，验证准确率反而略低 0.7--1.6 个百分点，属于“正则化抑制拟合导致短训练欠拟合”。L1 梯度为常数 $\lambda\operatorname{sign}(W)$、使权重稀疏；L2 使权重整体收缩；Dropout 随机丢弃隐藏单元。过强的 L2/L1 会进一步欠拟合。在后续更长训练 + 数据增强 + 余弦退火配置中，不使用 Dropout 的验证准确率最高，因此最终模型未使用 Dropout。
+
+\subsection{输入归一化（附加题 3）}
+
+固定 MLP 256、20 epochs：
+
+\begin{table}[H]
+\centering
+\small
+\caption{输入归一化方式对比（MLP 256，20 epochs）}
+\label{tab:norm}
+\begin{tabular}{lrrr}
+\toprule
+归一化方式 & 最佳 epoch & 验证准确率 & 验证损失 \\
+\midrule
+按通道标准化（z-score） & 13 & \textbf{51.84\%} & 1.5902 \\
+除以 255（$[0,1]$） & 19 & 46.50\% & 1.5366 \\
+不归一化（$[0,255]$） & 1 & 17.30\% & 7.9878 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{results/figures/normalization_comparison.png}
+\caption{不同输入归一化方式的验证准确率对比}
+\label{fig:norm}
+\end{figure}
+
+标准化比只缩放到 $[0,1]$ 高 5.34 个百分点；原始 $[0,255]$ 输入使预激活值和 logits 幅度过大、softmax 饱和，训练在第一个 epoch 后迅速塌缩到约 10\% 随机猜测水平（验证损失约 $\log 10\approx 2.3026$）。归一化是保证前向激活与反向梯度数值健康、训练稳定收敛的关键策略。
+
+\subsection{Early stopping（附加题 3）}
+
+固定 MLP 256，最多训练 40 epochs：
+
+\begin{table}[H]
+\centering
+\small
+\caption{Early stopping 对比（MLP 256，最多 40 epochs）}
+\label{tab:early}
+\begin{tabular}{lrcrrrr}
+\toprule
+配置 & 实际 epochs & 早停 & 最佳 epoch & 验证准确率 & 验证损失 & 时间 \\
+\midrule
+固定训练 40 epochs & 40 & 否 & 33 & 52.12\% & 2.1262 & 72.3 s \\
+Early stop（patience=5） & 18 & 是 & 13 & 51.84\% & 1.5902 & 41.4 s \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{results/figures/early_stopping.png}
+\caption{Early stopping 的验证准确率曲线与训练代价对比}
+\label{fig:early}
+\end{figure}
+
+Early stopping 在第 18 个 epoch 停止，节省约 42.7\% 的训练时间，验证准确率仅下降 0.28 个百分点，且最优检查点的验证损失从 2.1262 降到 1.5902，避免了后期过拟合。不过验证准确率存在随机波动，固定训练在较晚的第 33 epoch 达到略高的 52.12\%，说明 patience 太小可能在后期回升前提前停止。
+
+\subsection{数据增强与余弦退火（附加题 3）}
+
+固定 MLP 512、20 epochs：
+
+\begin{table}[H]
+\centering
+\small
+\caption{数据增强与余弦退火学习率调度对比（MLP 512，20 epochs）}
+\label{tab:aug}
+\begin{tabular}{lccrrr}
+\toprule
+配置 & 数据增强 & 学习率调度 & 最佳 epoch & 验证准确率 & 验证损失 \\
+\midrule
+基线 & 否 & 常数 & 13 & 52.02\% & 1.6363 \\
+余弦退火 & 否 & 余弦 & 19 & 54.64\% & 1.4920 \\
+增强 + 余弦退火 & 是 & 余弦 & 19 & \textbf{56.82\%} & \textbf{1.2585} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{results/figures/augmentation.png}
+\caption{数据增强与余弦退火学习率调度的验证准确率对比}
+\label{fig:aug}
+\end{figure}
+
+余弦退火单独使用提升 2.62 个百分点；数据增强与余弦退火配合提升 4.80 个百分点，验证损失也最低。数据增强相当于正则化、减慢训练集拟合，短训练单独使用可能降低验证准确率，但配合充足训练与余弦退火能显著提升泛化。
+
+\section{最终模型与测试集结果}
+
+\subsection{最终配置}
+
+最终配置由上述验证集实验选出：网络结构 $3072\to 512\ (\text{ReLU})\to 10$，参数量 1,578,506；Adam，$\text{lr}=10^{-3}$；weight decay $10^{-4}$；无 Dropout；随机水平翻转 + 4 像素平移；余弦退火 60 epochs；batch size 128；随机种子 0。
+
+\begin{table}[H]
+\centering
+\small
+\caption{最终模型验证集与测试集结果}
+\label{tab:final}
+\begin{tabular}{lr}
+\toprule
+指标 & 数值 \\
+\midrule
+最佳 epoch（按验证准确率） & 57 \\
+验证准确率 / 验证损失 & 59.62\% / 1.1668 \\
+\textbf{测试准确率 / 测试损失} & \textbf{59.85\% / 1.1595} \\
+训练耗时（CPU，60 epochs） & 158.0 s \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{results/figures/final_training_curves.png}
+\caption{最终模型训练过程曲线（左：损失；右：准确率）}
+\label{fig:final_curves}
+\end{figure}
+
+测试准确率 59.85\% 与验证准确率 59.62\% 接近，说明验证集模型选择有效、测试集没有参与调参。由于训练使用数据增强，训练损失和训练准确率是在增强后的 mini-batch 上统计的，因此后期训练准确率略低于干净验证集是正常现象。
+
+\subsection{逐类准确率与混淆矩阵}
+
+\begin{table}[H]
+\centering
+\small
+\caption{最终模型在 CIFAR-10 测试集上的逐类准确率}
+\label{tab:perclass}
+\begin{tabular}{lrlr}
+\toprule
+类别 & 准确率 & 类别 & 准确率 \\
+\midrule
+airplane & 65.20\% & dog & 47.80\% \\
+automobile & 65.70\% & frog & 72.80\% \\
+bird & 44.80\% & horse & 66.40\% \\
+cat & 42.20\% & ship & 76.20\% \\
+deer & 52.10\% & truck & 65.30\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.68\linewidth]{results/figures/final_confusion_matrix.png}
+\caption{最终模型在 10,000 张测试图像上的混淆矩阵}
+\label{fig:confusion}
+\end{figure}
+
+交通工具有相对更高的准确率（ship 76.20\%、truck 65.30\%、automobile 65.70\%、airplane 65.20\%），动物类较弱（cat 42.20\%、bird 44.80\%、dog 47.80\%）。混淆主要集中在相似类别之间，例如 cat 与 dog、airplane 与 ship、automobile 与 truck，反映全连接网络主要依赖颜色与整体纹理，缺乏局部形状与平移不变性。
+
+\section{结论与局限性}
+
+本实验仅使用 NumPy 完成了 CIFAR-10 全连接分类器的数据划分、前向传播、反向传播、损失计算、正则化、优化器更新、归一化、早停和评估流程，10 项梯度/单元测试全部通过。主要结论如下：
+
+\begin{itemize}
+  \item 线性 Softmax 验证准确率为 37.72\%，MLP 512 达到 52.02\%，验证了非线性隐藏层的价值；
+  \item 交叉熵（51.84\%）优于 MSE（50.84\%）；SGD（51.78\%）、Adam（51.90\%）处于同一梯队；Mini-batch 128（51.84\%）优于同预算的 full-batch GD（44.38\%）与 online GD（43.44\%，且耗时更长）；
+  \item L1、L2、Dropout 均降低验证损失但在短训练下略降准确率；输入标准化（51.84\%）远优于 $[0,1]$ 缩放（46.50\%）和原始像素（17.30\%）；Early stopping 节省约 43\% 训练时间；数据增强 + 余弦退火将验证准确率提高到 56.82\%；
+  \item 最终模型在从未参与训练/调参的 10,000 张测试图像上单次评估，测试准确率 \textbf{59.85\%}、测试损失 \textbf{1.1595}。
+\end{itemize}
+
+\textbf{局限性：}
+\begin{enumerate}
+  \item 受纯 NumPy CPU 训练预算限制，实验为单随机种子、20--60 epochs，1 个百分点以内的差异可能包含随机波动，未报告多种子均值和标准差；
+  \item 未实现 BatchNorm、LayerNorm、CNN 等结构，全连接网络本身不适合图像任务；
+  \item full-batch 与 online GD 未训练至收敛，比较侧重于相同数据遍历/预算下的训练过程差异；
+  \item 测试集只评估一次，未做置信区间估计。
+\end{enumerate}
+
+\section{复现实验}
+
+\begin{lstlisting}[language=bash]
+# 1. 梯度检验与单元测试
+pytest -q tests/test_core.py          # 10 passed
+
+# 2. 全部验证集实验（8 个 study）
+python scripts/run_experiments.py --study all --jobs 4 --threads 4
+
+# 3. 生成 CSV 表格与图片
+python scripts/summarize_results.py
+
+# 4. 训练最终模型（仅此步骤使用 --evaluate-test）
+python train.py \
+  --hidden 512 --dropout 0.0 --optimizer adam --lr 1e-3 \
+  --weight-decay 1e-4 --epochs 60 --batch-size 128 --seed 0 \
+  --lr-schedule cosine --augment --max-shift 4 --evaluate-test \
+  --save-checkpoint checkpoints/final_model.npz \
+  --save-result results/final/final.json
+
+# 5. 从检查点复核测试集结果
+python scripts/evaluate_final.py \
+  --checkpoint checkpoints/final_model.npz \
+  --output results/final/final_eval.json
+\end{lstlisting}
+
+所有实验的随机种子、数据划分和超参数均记录在代码与 \texttt{results/} 下的 JSON 文件中；CPU 上的 NumPy 运算可复现。
+
+\end{document}

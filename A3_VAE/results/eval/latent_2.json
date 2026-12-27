@@ -1,0 +1,113 @@
+{
+  "name": "latent_2",
+  "checkpoint": "checkpoints/latent_2.pt",
+  "config": {
+    "model": "vae",
+    "latent_dim": 2,
+    "beta": 1.0,
+    "channels": [
+      64,
+      128,
+      256,
+      512
+    ],
+    "hidden_dim": 512,
+    "num_classes": 10,
+    "embed_dim": 32,
+    "cond_channels": 16,
+    "data_dir": "/home/huan/workplace/mechine-learning-homework/A3_VAE/data",
+    "val_size": 5000,
+    "split_seed": 42,
+    "seed": 42,
+    "epochs": 25,
+    "batch_size": 128,
+    "lr": 0.001,
+    "lr_min": 1e-05,
+    "weight_decay": 0.0,
+    "scheduler": "cosine",
+    "augment": false,
+    "num_workers": 4,
+    "kl_warmup_epochs": 0,
+    "free_bits": 0.0,
+    "adv_weight": 0.0,
+    "name": "latent_2",
+    "checkpoint_path": "/home/huan/workplace/mechine-learning-homework/A3_VAE/checkpoints/latent_2.pt",
+    "result_path": "/home/huan/workplace/mechine-learning-homework/A3_VAE/results/runs/latent_2.json"
+  },
+  "num_params": 6588359,
+  "num_samples": 10000,
+  "test_reconstruction": {
+    "elbo": 1936.5336482421876,
+    "objective": 1936.5336482421876,
+    "recon": 1930.140359375,
+    "kl": 6.393292376708985,
+    "mse": 0.03334549449682236,
+    "psnr": 15.363288273620606,
+    "ssim": 0.42655946292877195,
+    "n": 10000
+  },
+  "latent": {
+    "active_units": 2,
+    "active_ratio": 1.0,
+    "threshold": 0.01,
+    "latent_dim": 2,
+    "kl_per_dim": [
+      3.298560857772827,
+      3.094308614730835
+    ],
+    "var_per_dim": [
+      1.1424177885055542,
+      0.6518628597259521
+    ],
+    "mean_kl_per_dim": 3.196434736251831
+  },
+  "fid": 309.0657451709857,
+  "inception_score": {
+    "mean": 1.778356945904821,
+    "std": 0.014710074994620622,
+    "real_mean": 10.138366154805217,
+    "real_std": 0.3464325976790854
+  },
+  "inception_diversity": 0.2466696617015447,
+  "classifier": {
+    "mean_confidence": 0.47557857632637024,
+    "mean_entropy": 1.428816795349121,
+    "marginal_entropy": 0.9850665330886841,
+    "marginal_distribution": [
+      0.06930000334978104,
+      0.0,
+      0.019999999552965164,
+      0.5900999903678894,
+      0.3102000057697296,
+      0.0,
+      0.0,
+      0.0,
+      0.010400000028312206,
+      0.0
+    ],
+    "coverage_gt_1pct": 5,
+    "conditional": false,
+    "feature_diversity": 0.2466696617015447
+  },
+  "classifier_blur": {
+    "mean_confidence": 0.6127686500549316,
+    "mean_entropy": 1.0666652917861938,
+    "marginal_entropy": 1.5254863500595093,
+    "marginal_distribution": [
+      0.039400000125169754,
+      0.00559999980032444,
+      0.03200000151991844,
+      0.0892999991774559,
+      0.19740000367164612,
+      0.0012000000569969416,
+      0.3871000111103058,
+      0.00019999999494757503,
+      0.24779999256134033,
+      0.0
+    ],
+    "coverage_gt_1pct": 6,
+    "conditional": false,
+    "feature_diversity": 0.2466696617015447
+  },
+  "elapsed_sec": 35.739054441452026
+}

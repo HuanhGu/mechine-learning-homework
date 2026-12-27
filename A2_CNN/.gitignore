@@ -1,0 +1,13 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[codz]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+
+# ---- CIFAR-10 homework ----
+data/
+checkpoints/
+logs/
+*.log

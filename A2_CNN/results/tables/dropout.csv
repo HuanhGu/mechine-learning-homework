@@ -1,0 +1,4 @@
+run,arch,kernel_size,norm,dropout,optimizer,lr,weight_decay,label_smoothing,mixup_alpha,augment,lr_schedule,epochs,num_parameters,best_epoch,epochs_run,best_val_accuracy,best_val_loss,final_train_accuracy,train_val_gap,train_time_sec
+dropout_0.0,simplecnn,3,batch,0.0,adam,0.001,0.0001,0.0,0.0,none,constant,35,288746,11,35,0.8188,0.555585878374931,0.9836222222222222,0.21802222222222223,30.263478728000337
+dropout_0.2,simplecnn,3,batch,0.2,adam,0.001,0.0001,0.0,0.0,none,constant,35,288746,32,35,0.845,0.4522503444395853,0.8634666666666667,0.023466666666666747,31.86433249699985
+dropout_0.4,simplecnn,3,batch,0.4,adam,0.001,0.0001,0.0,0.0,none,constant,35,288746,34,35,0.7734,0.6539191516455796,0.7229333333333333,-0.0450666666666667,31.402233713000896
