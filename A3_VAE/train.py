@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Train a simple VAE or conditional VAE (fully-connected) on CIFAR-10.
+"""Train a convolutional VAE (CNN VAE) or conditional CNN VAE on CIFAR-10.
 
 Examples:
     python train.py --model vae --latent-dim 64 --epochs 50 \
@@ -25,8 +25,6 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--model", choices=["vae", "cvae"], default="vae")
     p.add_argument("--data-dir", default=DEFAULT_CONFIG["data_dir"])
     p.add_argument("--latent-dim", type=int, default=DEFAULT_CONFIG["latent_dim"])
-    p.add_argument("--hidden-dim", type=int, default=DEFAULT_CONFIG["hidden_dim"])
-    p.add_argument("--hidden-dim2", type=int, default=DEFAULT_CONFIG["hidden_dim2"])
     p.add_argument("--epochs", type=int, default=DEFAULT_CONFIG["epochs"])
     p.add_argument("--batch-size", type=int, default=DEFAULT_CONFIG["batch_size"])
     p.add_argument("--lr", type=float, default=DEFAULT_CONFIG["lr"])

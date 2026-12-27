@@ -16,8 +16,7 @@ def tiny_model(**kwargs):
     cfg = dict(
         model="vae",
         latent_dim=8,
-        hidden_dim=32,
-        hidden_dim2=16,
+        channels=(4, 8, 16, 32),
     )
     cfg.update(kwargs)
     return build_model(cfg)

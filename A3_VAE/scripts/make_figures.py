@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate report figures and summary table for the simple VAE/CVAE experiment."""
+"""Generate report figures and summary table for the CNN VAE/CVAE experiment."""
 
 from __future__ import annotations
 
@@ -77,7 +77,7 @@ def fig_loss_curves():
         ax.grid(alpha=0.3)
         ax.legend(fontsize=8)
     fig.suptitle(
-        f"Simple VAE training curves (latent dim=64, {run['num_params']/1e6:.2f}M params)",
+        f"CNN VAE training curves (latent dim=64, {run['num_params']/1e6:.2f}M params)",
         fontsize=12,
     )
     fig.tight_layout()
@@ -89,7 +89,7 @@ def fig_samples_vae():
     images, _ = generate_samples(model, 100, device=device(), seed=123)
     plot_image_grid(
         images, 10, 10, str(FIG_DIR / "fig_samples_vae.png"),
-        title="Unconditional VAE samples from prior z ~ N(0, I)", dpi=150,
+        title="CNN VAE samples from prior z ~ N(0, I)", dpi=150,
     )
     print("[fig] saved fig_samples_vae.png", flush=True)
 
@@ -107,7 +107,7 @@ def fig_reconstructions():
         ).cpu()
     grid = torch.cat([real, recon], dim=0)
     ev = load_eval("vae")
-    title = "VAE reconstructions (posterior mean, one test image per class)"
+    title = "CNN VAE reconstructions (posterior mean, one test image per class)"
     if ev:
         r = ev["test_reconstruction"]
         title += f"  —  PSNR {r['psnr']:.2f} dB, SSIM {r['ssim']:.3f}"
@@ -128,7 +128,7 @@ def fig_cvae_samples():
     imgs, _ = generate_samples(model, 100, device=device(), labels=labels, seed=7)
     plot_image_grid(
         imgs, 10, 10, str(FIG_DIR / "fig_cvae_samples.png"),
-        title="CVAE class-conditional samples (10 samples per class row)",
+        title="CNN CVAE class-conditional samples (10 samples per class row)",
         row_labels=CLASS_NAMES, fontsize=8,
     )
     print("[fig] saved fig_cvae_samples.png", flush=True)

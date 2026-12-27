@@ -1,4 +1,4 @@
-"""Simple fully-connected VAE and conditional VAE for CIFAR-10."""
+"""Convolutional VAE and conditional VAE for CIFAR-10."""
 
 from __future__ import annotations
 
@@ -22,18 +22,82 @@ def grad_reverse(x: torch.Tensor, alpha: float = 1.0) -> torch.Tensor:
     return _GradReverse.apply(x, alpha)
 
 
-class VAE(nn.Module):
-    """Fully-connected VAE with optional one-hot class conditioning.
+class ConvEncoder(nn.Module):
+    """Four stride-2 convolutions: 32x32 -> 16 -> 8 -> 4 -> 2."""
 
-    Encoder: 3072 (+10 for class) -> 512 -> 256 -> (mu, logvar)
-    Decoder: latent (+10 for class) -> 256 -> 512 -> 3072 logits
+    def __init__(
+        self,
+        in_channels: int,
+        latent_dim: int,
+        channels: tuple[int, ...] = (16, 32, 64, 128),
+    ):
+        super().__init__()
+        layers: list[nn.Module] = []
+        c_in = in_channels
+        for c_out in channels:
+            layers += [
+                nn.Conv2d(c_in, c_out, kernel_size=4, stride=2, padding=1, bias=False),
+                nn.BatchNorm2d(c_out),
+                nn.ReLU(inplace=True),
+            ]
+            c_in = c_out
+        self.conv = nn.Sequential(*layers)
+        self.fc = nn.Sequential(
+            nn.Flatten(),
+            nn.Linear(channels[-1] * 2 * 2, 256),
+            nn.ReLU(inplace=True),
+        )
+        self.fc_mu = nn.Linear(256, latent_dim)
+        self.fc_logvar = nn.Linear(256, latent_dim)
+
+    def forward(self, x: torch.Tensor):
+        h = self.fc(self.conv(x))
+        return self.fc_mu(h), self.fc_logvar(h)
+
+
+class ConvDecoder(nn.Module):
+    """Latent code -> 4x4 feature map -> 8 -> 16 -> 32 -> 3 logits."""
+
+    def __init__(
+        self,
+        latent_dim: int,
+        channels: tuple[int, ...] = (16, 32, 64, 128),
+        out_channels: int = 3,
+    ):
+        super().__init__()
+        ch = list(channels)
+        self.fc = nn.Sequential(
+            nn.Linear(latent_dim, ch[-1] * 4 * 4),
+            nn.ReLU(inplace=True),
+        )
+        layers: list[nn.Module] = []
+        for i in range(len(ch) - 1, 0, -1):
+            layers += [
+                nn.ConvTranspose2d(
+                    ch[i], ch[i - 1], kernel_size=4, stride=2, padding=1, bias=False
+                ),
+                nn.BatchNorm2d(ch[i - 1]),
+                nn.ReLU(inplace=True),
+            ]
+        layers.append(nn.Conv2d(ch[0], out_channels, kernel_size=3, padding=1))
+        self.deconv = nn.Sequential(*layers)
+
+    def forward(self, z: torch.Tensor) -> torch.Tensor:
+        h = self.fc(z).view(z.size(0), -1, 4, 4)
+        return self.deconv(h)
+
+
+class VAE(nn.Module):
+    """Convolutional VAE with optional one-hot class conditioning.
+
+    Conditioning (CVAE): one-hot class map concatenated to the image input
+    (3+10=13 channels) and one-hot label concatenated to the latent code.
     """
 
     def __init__(
         self,
         latent_dim: int = 64,
-        hidden_dim: int = 512,
-        hidden_dim2: int = 256,
+        channels: tuple[int, ...] = (16, 32, 64, 128),
         conditional: bool = False,
         num_classes: int = 10,
     ):
@@ -41,26 +105,12 @@ class VAE(nn.Module):
         self.latent_dim = latent_dim
         self.conditional = conditional
         self.num_classes = num_classes
+        self.channels = tuple(channels)
 
-        enc_in = 3 * 32 * 32 + (num_classes if conditional else 0)
-        self.flatten = nn.Flatten()
-        self.encoder = nn.Sequential(
-            nn.Linear(enc_in, hidden_dim),
-            nn.ReLU(inplace=True),
-            nn.Linear(hidden_dim, hidden_dim2),
-            nn.ReLU(inplace=True),
-        )
-        self.fc_mu = nn.Linear(hidden_dim2, latent_dim)
-        self.fc_logvar = nn.Linear(hidden_dim2, latent_dim)
-
+        enc_in = 3 + (num_classes if conditional else 0)
         dec_in = latent_dim + (num_classes if conditional else 0)
-        self.decoder = nn.Sequential(
-            nn.Linear(dec_in, hidden_dim2),
-            nn.ReLU(inplace=True),
-            nn.Linear(hidden_dim2, hidden_dim),
-            nn.ReLU(inplace=True),
-            nn.Linear(hidden_dim, 3 * 32 * 32),
-        )
+        self.encoder = ConvEncoder(enc_in, latent_dim, tuple(channels))
+        self.decoder = ConvDecoder(dec_in, tuple(channels), out_channels=3)
         self.label_head = (
             nn.Linear(latent_dim, num_classes) if conditional else None
         )
@@ -69,20 +119,21 @@ class VAE(nn.Module):
         return F.one_hot(y.long(), self.num_classes).float()
 
     def encode(self, x: torch.Tensor, y: torch.Tensor | None = None):
-        h = self.flatten(x)
         if self.conditional:
             if y is None:
                 raise ValueError("conditional VAE requires labels for encoding")
-            h = torch.cat([h, self._onehot(y)], dim=1)
-        h = self.encoder(h)
-        return self.fc_mu(h), self.fc_logvar(h)
+            cond = self._onehot(y)[:, :, None, None].expand(
+                -1, -1, x.size(2), x.size(3)
+            )
+            x = torch.cat([x, cond], dim=1)
+        return self.encoder(x)
 
     def decode(self, z: torch.Tensor, y: torch.Tensor | None = None) -> torch.Tensor:
         if self.conditional:
             if y is None:
                 raise ValueError("conditional VAE requires labels for decoding")
             z = torch.cat([z, self._onehot(y)], dim=1)
-        return self.decoder(z).view(-1, 3, 32, 32)
+        return self.decoder(z)
 
     @staticmethod
     def reparameterize(mu: torch.Tensor, logvar: torch.Tensor) -> torch.Tensor:
@@ -128,8 +179,7 @@ def build_model(config: dict) -> VAE:
         raise ValueError(f"unknown model type: {model_type}")
     return VAE(
         latent_dim=config.get("latent_dim", 64),
-        hidden_dim=config.get("hidden_dim", 512),
-        hidden_dim2=config.get("hidden_dim2", 256),
+        channels=tuple(config.get("channels", (16, 32, 64, 128))),
         conditional=model_type == "cvae",
         num_classes=config.get("num_classes", 10),
     )

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Evaluate a trained simple VAE/CVAE: ELBO, reconstruction metrics and
+"""Evaluate a trained CNN VAE/CVAE: ELBO, reconstruction metrics and
 classifier-based semantic accuracy.
 """
 

@@ -88,8 +88,8 @@ A3：基于 VAE 的 CIFAR-10\\[0.2em]
 \toprule
 题目 & 要求 & 完成情况 & 报告位置 \\
 \midrule
-主任务（30 分） & 用生成模型 VAE 在 CIFAR-10 上训练生成器并生成新图像 & 实现最简单的全连接 VAE（潜变量 64 维），完成训练、采样、重构与定量评价 & 第 2--4 节 \\
-附加题 1（10 分） & 复现条件生成网络（conditional VAE 或 GAN）并与第一题比较生成图像差异 & 实现并训练最简单的条件 VAE（CVAE），与无条件 VAE 比较类别可控性、重构质量和生成样本 & 第 5 节 \\
+主任务（30 分） & 用生成模型 VAE 在 CIFAR-10 上训练生成器并生成新图像 & 实现卷积 VAE（CNN VAE，潜变量 64 维），完成训练、采样、重构与定量评价 & 第 2--4 节 \\
+附加题 1（10 分） & 复现条件生成网络（conditional VAE 或 GAN）并与第一题比较生成图像差异 & 实现并训练卷积条件 VAE（条件 CNN VAE），与无条件 CNN VAE 比较类别可控性、重构质量和生成样本 & 第 5 节 \\
 附加题 2（10 分） & 定义一个图像生成问题，调研现有方法，设计方案并分析可行性与创新性（无需代码） & 提出 \textbf{ViTac-Gen：图像驱动的个性化触觉图形生成}，给出问题定义、方法调研、系统设计与可行性/创新性分析 & 第 6 节 \\
 \bottomrule
 \end{tabular}
@@ -105,7 +105,7 @@ A3_VAE/
 |-- train.py                      # VAE / CVAE 单次训练入口
 |-- src/
 |   |-- data.py                   # CIFAR-10 加载与 45k/5k/10k 分层划分
-|   |-- models.py                 # 全连接 VAE / CVAE
+|   |-- models.py                 # 卷积 VAE / 卷积条件 VAE
 |   |-- losses.py                 # Bernoulli 重建损失与解析 KL
 |   |-- trainer.py                # 训练循环、KL warm-up 与梯度反转正则
 |   |-- metrics.py                # PSNR、SSIM
@@ -133,7 +133,7 @@ A3_VAE/
 \subsection{环境}
 
 \begin{itemize}
-\item Python 3.13，PyTorch 2.6.0，torchvision 0.21.0，NumPy 2.5.5，Matplotlib 3.11.2；本简化实验在 CPU 上训练。
+\item Python 3.13，PyTorch 2.6.0，torchvision 0.21.0，NumPy 2.5.5，Matplotlib 3.11.2；本实验在 GPU（NVIDIA GeForce RTX 4080 SUPER）上训练。
 % \item 所有实验固定随机种子（数据划分 seed=42，训练 seed=42）。
 \end{itemize}
 
@@ -187,28 +187,36 @@ VAE 用隐变量 $z$ 建模数据分布 $p_\theta(x)=\int p(z)p_\theta(x|z)\,dz$
 \]
 \end{itemize}
 
-\subsection{简单全连接网络结构}
+\subsection{卷积网络结构（CNN VAE / 条件 CNN VAE）}
 
-为了让任务尽量简单，本实验不使用卷积，而采用最直接的全连接 VAE（潜变量维度 $d=64$，输入展平为 3072 维）：
+本实验采用卷积 VAE（CNN VAE，潜变量维度 $d=64$）：编码器用 4 个 stride=2 的卷积逐级下采样（$32\to16\to8\to4\to2$），解码器用 3 个转置卷积逐步上采样回 $32\times32$：
 
 \begin{table}[H]
 \centering
 \small
-\caption{简单全连接 VAE 网络结构}
-\begin{tabular}{>{\raggedright\arraybackslash}p{0.18\linewidth}>{\raggedright\arraybackslash}p{0.58\linewidth}>{\raggedright\arraybackslash}p{0.18\linewidth}}
+\caption{CNN VAE 网络结构}
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.16\linewidth}>{\raggedright\arraybackslash}p{0.62\linewidth}>{\raggedright\arraybackslash}p{0.16\linewidth}}
 \toprule
 模块 & 网络层 & 输出形状 \\
 \midrule
-编码器 & Flatten $\to$ Linear(3072$\to$512) $\to$ ReLU $\to$ Linear(512$\to$256) $\to$ ReLU & 256 \\
+编码器 & Conv $4\times4$, s2, $3\to16$, BN, ReLU & $16\times16\times16$ \\
+ & Conv $4\times4$, s2, $16\to32$, BN, ReLU & $32\times8\times8$ \\
+ & Conv $4\times4$, s2, $32\to64$, BN, ReLU & $64\times4\times4$ \\
+ & Conv $4\times4$, s2, $64\to128$, BN, ReLU & $128\times2\times2$ \\
+ & Flatten $\to$ Linear(512$\to$256) $\to$ ReLU & 256 \\
 编码器输出头 & Linear(256$\to$64) $\times 2$ & $\mu,\log\sigma^2\in\mathbb{R}^{64}$ \\
-解码器 & Linear(64$\to$256) $\to$ ReLU $\to$ Linear(256$\to$512) $\to$ ReLU $\to$ Linear(512$\to$3072) $\to$ reshape & $3\times32\times32$ logits \\
+解码器 & Linear(64$\to$128$\times4\times4$) $\to$ reshape & $128\times4\times4$ \\
+ & ConvT $4\times4$, s2, $128\to64$, BN, ReLU & $64\times8\times8$ \\
+ & ConvT $4\times4$, s2, $64\to32$, BN, ReLU & $32\times16\times16$ \\
+ & ConvT $4\times4$, s2, $32\to16$, BN, ReLU & $16\times32\times32$ \\
+ & Conv $3\times3$, $16\to3$ & $3\times32\times32$ logits \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-VAE 参数量约 3.46M；生成时取解码器 Bernoulli 概率 $\hat{x}=\sigma(\text{logits})$ 作为图像。
+VAE 参数量约 0.64M，条件 CNN VAE 约 0.67M；生成时取解码器 Bernoulli 概率 $\hat{x}=\sigma(\text{logits})$ 作为图像。
 
-\subsection{条件 VAE（CVAE）}
+\subsection{条件 CNN VAE（CVAE）}
 
 CVAE 最大化条件边际似然 $\log p_\theta(x|y)$ 的下界：
 \[
@@ -216,7 +224,7 @@ CVAE 最大化条件边际似然 $\log p_\theta(x|y)$ 的下界：
 =\mathbb{E}_{q_\phi(z|x,y)}[-\log p_\theta(x|z,y)]
 +\mathrm{KL}\!\left(q_\phi(z|x,y)\|p(z)\right).
 \]
-采用最简单的条件注入方式：将类别 $y\in\{0,\dots,9\}$ 的 one-hot 向量分别与编码器输入（3072 维）和解码器输入（64 维）拼接。为保证 CVAE 能正常训练，使用了三项必要的稳定化措施：
+采用最简单的条件注入方式：编码器端将类别 $y\in\{0,\dots,9\}$ 的 one-hot 向量扩展成 10 通道的条件图，与输入图像在通道维拼接成 13 通道；解码器端将 one-hot 向量与潜变量 $z$（64 维）拼接成 74 维输入。为保证 CVAE 能正常训练，使用了三项必要的稳定化措施：
 \begin{itemize}
 \item \textbf{KL warm-up}：前 10 轮将 KL 权重从 0 线性升到 1，避免潜变量过早塌缩；
 \item \textbf{Free bits}：每维 KL 惩罚取 $\max(\mathrm{KL}_j,\lambda)$（$\lambda=0.25$），防止维度被压回先验；
@@ -274,30 +282,30 @@ epochs & 50 & 50（KL warm-up 10 轮 + free bits 0.25 + GRL） \\
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.84\linewidth]{results/figures/fig_loss_curves.png}
-\caption{VAE 训练曲线}
+\caption{CNN VAE 训练曲线}
 \end{figure}
 
-简单全连接 VAE（latent=64，50 epochs，3.46M 参数）最佳验证集 ELBO 出现在第 49 轮（1840.79 nats）。总损失从第 1 轮约 1954 降到第 50 轮约 1841；重建 NLL 从 1940 降至约 1816；KL 从 14.8 上升到约 25.3 nats 后趋稳；验证 PSNR 从 15.1 dB 提升到约 18.0 dB，未出现明显过拟合。
+CNN VAE（latent=64，50 epochs，0.64M 参数）最佳验证集 ELBO 出现在第 50 轮（1823.32 nats）。总损失从第 1 轮约 1885 降到第 50 轮约 1823；重建 NLL 从 1861 降至约 1789；KL 从 24.3 上升到约 34.5 nats 后趋稳；验证 PSNR 从 16.7 dB 提升到约 18.9 dB，未出现明显过拟合。
 
 \subsection{定量结果}
 
 \begin{table}[H]
 \centering
 \small
-\caption{简单 VAE 测试集定量结果}
+\caption{CNN VAE 测试集定量结果}
 \begin{tabular}{ccccccccc}
 \toprule
 模型 & 参数 & 最佳 epoch & 测试 ELBO & 重建 NLL & KL & MSE & PSNR(dB) & SSIM \\
 \midrule
-简单 VAE & 3.46M & 49 & 1843.38 & 1817.98 & 25.39 & 0.01668 & 18.38 & 0.557 \\
+CNN VAE & 0.64M & 50 & 1825.50 & 1790.96 & 34.54 & 0.01265 & 19.53 & 0.619 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \begin{itemize}
-\item \textbf{重构}：后验均值重构 PSNR 18.38 dB、SSIM 0.557，能够恢复主体颜色与粗略布局，但细节、纹理、文字丢失严重；
-\item \textbf{先验采样}：从先验采样得到的样本能覆盖多种颜色/类别，但整体模糊，属于典型的 VAE 平均化效果；辅助分类器预测的类别边缘分布较均匀（边缘熵 2.016，覆盖 10/10 类，置信度 0.642），说明样本类别较多样但语义边界不清；
-\item \textbf{模糊原因}：(1) 像素独立 Bernoulli 似然使后验不确定的细节取条件期望，产生 mode averaging 模糊；(2) 64 维潜变量与约 25 nats KL 的瓶颈只能编码低频语义；(3) 全连接结构没有卷积的空间归纳偏置，细节表达更弱。这是“最简 VAE”的固有局限，但训练稳定、原理清晰。
+\item \textbf{重构}：后验均值重构 PSNR 19.53 dB、SSIM 0.619，能够恢复主体颜色、粗略形状与空间布局，但高频细节、纹理、文字仍明显丢失；
+\item \textbf{先验采样}：从先验采样得到的样本能覆盖多种颜色/类别，但整体模糊，属于典型的 VAE 平均化效果；辅助分类器预测的类别边缘分布较均匀（边缘熵 2.104，覆盖 10/10 类，置信度 0.634），说明样本类别较多样但语义边界不清；
+\item \textbf{模糊原因}：(1) 像素独立 Bernoulli 似然使后验不确定的细节取条件期望，产生 mode averaging 模糊；(2) 64 维潜变量与约 34.5 nats KL 的瓶颈只能编码低频语义；(3) 轻量卷积结构（通道 16→32→64→128，50 轮训练）容量有限，难以恢复细节。这是 CNN VAE 在该设置下的固有局限，但训练稳定、原理清晰。
 \end{itemize}
 
 \subsection{生成样本与重构示例}
@@ -305,25 +313,25 @@ epochs & 50 & 50（KL warm-up 10 轮 + free bits 0.25 + GRL） \\
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.60\linewidth]{results/figures/fig_samples_vae.png}
-\caption{VAE 先验采样（10$\times$10）}
+\caption{CNN VAE 先验采样（10$\times$10）}
 \end{figure}
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.98\linewidth]{results/figures/fig_reconstructions.png}
-\caption{VAE 测试集重构（每类一张，上排真实，下排重构）}
+\caption{CNN VAE 测试集重构（每类一张，上排真实，下排重构）}
 \end{figure}
 
 上图为 100 张先验样本（10$\times$10）与每类一张测试图像的“真实 / 重构”对比：重构保留了红色汽车、白色马、蓝色船等主体颜色和大体轮廓，但边缘与纹理明显平滑。
 
-\section{附加题 1：条件 VAE（CVAE）结果与对比}
+\section{附加题 1：条件 CNN VAE（CVAE）结果与对比}
 
 \subsection{CVAE 条件生成样本}
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.60\linewidth]{results/figures/fig_cvae_samples.png}
-\caption{CVAE 类别条件样本}
+\caption{条件 CNN VAE 类别条件样本}
 \end{figure}
 
 每行一个类别（10 张/类），从上到下依次为 airplane、automobile、bird、cat、deer、dog、frog、horse、ship、truck。可以看到同类别样本具有较一致的颜色/背景倾向（如 ship 多为蓝白横向形态、airplane 多为蓝灰背景、frog/deer 偏绿色等），说明标签条件对生成内容产生了控制；样本仍以模糊的类别平均形态为主，这是与 VAE 相同的似然瓶颈所致。
@@ -333,13 +341,13 @@ epochs & 50 & 50（KL warm-up 10 轮 + free bits 0.25 + GRL） \\
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.98\linewidth]{results/figures/fig_compare_samples.png}
-\caption{无条件 VAE 与 CVAE 样本对比}
+\caption{无条件 CNN VAE 与条件 CNN VAE 样本对比}
 \end{figure}
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.95\linewidth]{results/figures/fig_compare_metrics.png}
-\caption{VAE 与 CVAE 定量指标对比}
+\caption{CNN VAE 与条件 CNN VAE 定量指标对比}
 \end{figure}
 
 \begin{figure}[H]
@@ -351,24 +359,24 @@ epochs & 50 & 50（KL warm-up 10 轮 + free bits 0.25 + GRL） \\
 \begin{table}[H]
 \centering
 \small
-\caption{VAE 与 CVAE 定量对比}
+\caption{CNN VAE 与条件 CNN VAE 定量对比}
 \resizebox{\linewidth}{!}{%
 \begin{tabular}{ccccccccccc}
 \toprule
 模型 & 参数 & 测试 ELBO & 重建 NLL & KL & MSE & PSNR(dB) & SSIM & 条件准确率$\uparrow$ & 类别分布熵$\uparrow$ & 覆盖率 \\
 \midrule
-VAE（无条件） & 3.46M & 1843.38 & 1817.98 & 25.39 & 0.01668 & 18.38 & 0.557 & 无类别控制（随机 10\%） & 2.016 & 10/10 \\
-CVAE（条件） & 3.47M & 1838.98 & 1802.65 & 36.33 & 0.01413 & 19.08 & 0.596 & \textbf{31.5\%} & \textbf{2.095} & 10/10 \\
+CNN VAE（无条件） & 0.64M & 1825.50 & 1790.96 & 34.54 & 0.01265 & 19.53 & 0.619 & 无类别控制（随机 10\%） & 2.104 & 10/10 \\
+条件 CNN VAE & 0.67M & 1822.39 & 1778.03 & 44.36 & 0.01049 & 20.29 & 0.664 & \textbf{37.3\%} & \textbf{2.239} & 10/10 \\
 \bottomrule
 \end{tabular}}
 \end{table}
 
 对比分析：
 \begin{itemize}
-\item \textbf{可控性}：CVAE 的条件准确率为 \textbf{31.5\%}（随机基线 10\%），逐类准确率从 dog 12.6\% 到 ship 67.5\% 不等；无条件 VAE 没有类别输入，样本类别分布只能被动由先验决定，无法指定生成类别。条件准确率绝对值不高，主要因为简单全连接 VAE/CVAE 生成的图像较模糊，模糊图像本身会削弱分类器对细粒度类别的判别；但从 10\% 提升到 31.5\% 以及可视化的类别颜色倾斜可以明确看出条件控制已经生效；
-\item \textbf{重构质量}：CVAE 的重构 PSNR 19.08 dB、SSIM 0.596，优于 VAE 的 18.38 dB、0.557；KL 使用量更高（36.33 对 25.39），说明额外类别信息通路与稳定化训练让潜变量得到更充分利用；
-\item \textbf{共同局限}：两者都受像素独立 Bernoulli 似然与潜变量瓶颈限制，样本仍明显模糊；CVAE 改善的是类别可控性与重构，而非彻底提升清晰度；
-\item \textbf{训练经验}：标准 CVAE 容易出现后验塌缩与标签旁路，本实验通过 KL warm-up + free bits + 梯度反转正则实现了稳定的条件生成，但相比无条件 VAE 训练更敏感。
+\item \textbf{可控性}：条件 CNN VAE 的条件准确率为 \textbf{37.3\%}（随机基线 10\%），逐类准确率从 dog 24.4\% 到 ship 61.5\% 不等；无条件 CNN VAE 没有类别输入，样本类别分布只能被动由先验决定，无法指定生成类别。条件准确率绝对值不高，主要因为 CNN VAE/CVAE 生成的图像仍较模糊，模糊图像本身会削弱分类器对细粒度类别的判别；但从 10\% 提升到 37.3\% 以及可视化的类别颜色倾斜可以明确看出条件控制已经生效；
+\item \textbf{重构质量}：条件 CNN VAE 的重构 PSNR 20.29 dB、SSIM 0.664，优于无条件 CNN VAE 的 19.53 dB、0.619；KL 使用量更高（44.36 对 34.54），说明额外类别信息通路与稳定化训练让潜变量得到更充分利用；
+\item \textbf{共同局限}：两者都受像素独立 Bernoulli 似然与潜变量瓶颈限制，样本仍明显模糊；条件 CNN VAE 改善的是类别可控性与重构，而非彻底提升清晰度；
+\item \textbf{训练经验}：标准条件 VAE 容易出现后验塌缩与标签旁路，本实验通过 KL warm-up + free bits + 梯度反转正则实现了稳定的条件生成，但相比无条件 CNN VAE 训练更敏感。
 \end{itemize}
 
 \section{附加题 2：问题定义、方法调研与方案设计}
@@ -597,11 +605,11 @@ CVAE（条件） & 3.47M & 1838.98 & 1802.65 & 36.33 & 0.01413 & 19.08 & 0.596 &
 
 \section{总结}
 
-本实验实现了\textbf{最简全连接 VAE 与条件 VAE（CVAE）}：
+本实验实现了\textbf{卷积 VAE（CNN VAE）与条件卷积 VAE（条件 CNN VAE）}：
 
 \begin{enumerate}
-\item \textbf{主任务 VAE}：3.46M 参数全连接 VAE，测试集重构 PSNR 18.38 dB、SSIM 0.557，ELBO 1843.38 nats；能够从先验采样生成多样但模糊的新图像，验证了 VAE 的基本原理；
-\item \textbf{附加题 1 CVAE}：3.47M 参数条件 VAE，通过 one-hot 标签拼接与 KL warm-up/free bits/GRL 稳定化训练，条件准确率 31.5\%（随机 10\%），重构 PSNR 19.08 dB、SSIM 0.596，相较无条件 VAE 获得了明确的类别可控性；
+\item \textbf{主任务 VAE}：0.64M 参数 CNN VAE，测试集重构 PSNR 19.53 dB、SSIM 0.619，ELBO 1825.50 nats；能够从先验采样生成多样但模糊的新图像，验证了 VAE 的基本原理；
+\item \textbf{附加题 1 条件 CNN VAE}：0.67M 参数，通过 one-hot 标签拼接与 KL warm-up/free bits/GRL 稳定化训练，条件准确率 37.3\%（随机 10\%），重构 PSNR 20.29 dB、SSIM 0.664，相较无条件 CNN VAE 获得了明确的类别可控性；
 \item \textbf{附加题 2}：提出 ViTac-Gen 触觉图形生成问题，完成方法调研、四阶段框架设计及可行性/创新性分析；
 \item \textbf{代码与测试}：代码模块化，11 项单元测试全部通过；所有实验固定随机种子，测试集仅用于最终评价。
 \end{enumerate}

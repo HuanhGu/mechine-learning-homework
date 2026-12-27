@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Train the two main models: simple VAE and conditional VAE (CVAE)."""
+"""Train the two main models: CNN VAE and conditional CNN VAE (CVAE)."""
 
 from __future__ import annotations
 
@@ -20,8 +20,6 @@ def base_config(name: str, **overrides):
         "model": "vae",
         "data_dir": str(ROOT / "data"),
         "latent_dim": 64,
-        "hidden_dim": 512,
-        "hidden_dim2": 256,
         "epochs": 50,
         "batch_size": 128,
         "lr": 1e-3,

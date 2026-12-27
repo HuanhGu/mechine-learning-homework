@@ -4,8 +4,6 @@
   "config": {
     "model": "vae",
     "latent_dim": 64,
-    "hidden_dim": 512,
-    "hidden_dim2": 256,
     "num_classes": 10,
     "data_dir": "/home/huan/workplace/mechine-learning-homework/A3_VAE/data",
     "val_size": 5000,
@@ -24,35 +22,35 @@
     "checkpoint_path": "/home/huan/workplace/mechine-learning-homework/A3_VAE/checkpoints/vae.pt",
     "result_path": "/home/huan/workplace/mechine-learning-homework/A3_VAE/results/runs/vae.json"
   },
-  "num_params": 3461760,
+  "num_params": 643315,
   "num_samples": 10000,
   "test_reconstruction": {
-    "elbo": 1843.3776037109376,
-    "recon": 1817.9845603515625,
-    "kl": 25.393043792724608,
-    "mse": 0.016682446828484535,
-    "psnr": 18.377894219970702,
-    "ssim": 0.5573507563591004,
+    "elbo": 1825.4978375,
+    "recon": 1790.96226875,
+    "kl": 34.535570751953124,
+    "mse": 0.012646791498363018,
+    "psnr": 19.534655114746094,
+    "ssim": 0.6191676077842713,
     "n": 10000
   },
   "classifier": {
     "conditional": false,
-    "mean_confidence": 0.6423904895782471,
-    "mean_entropy": 0.9883251786231995,
-    "marginal_entropy": 2.015557289123535,
+    "mean_confidence": 0.6341556906700134,
+    "mean_entropy": 1.0110630989074707,
+    "marginal_entropy": 2.1039037704467773,
     "marginal_distribution": [
-      0.05730000138282776,
-      0.030799999833106995,
-      0.15569999814033508,
-      0.13249999284744263,
-      0.15960000455379486,
-      0.027799999341368675,
-      0.1882999986410141,
-      0.015300000086426735,
-      0.20880000293254852,
-      0.023900000378489494
+      0.06530000269412994,
+      0.0284000001847744,
+      0.2159000039100647,
+      0.11699999868869781,
+      0.17159999907016754,
+      0.049300000071525574,
+      0.06930000334978104,
+      0.036400001496076584,
+      0.18320000171661377,
+      0.06360000371932983
     ],
     "coverage_gt_1pct": 10
   },
-  "elapsed_sec": 6.653641939163208
+  "elapsed_sec": 1.2637767791748047
 }

@@ -1,4 +1,4 @@
-"""Training loop for simple VAE / CVAE on CIFAR-10."""
+"""Training loop for CNN VAE / conditional CNN VAE on CIFAR-10."""
 
 from __future__ import annotations
 
@@ -17,8 +17,6 @@ from .utils import save_checkpoint, save_json, set_seed
 DEFAULT_CONFIG = {
     "model": "vae",
     "latent_dim": 64,
-    "hidden_dim": 512,
-    "hidden_dim2": 256,
     "num_classes": 10,
     "data_dir": "data",
     "val_size": 5000,
@@ -120,7 +118,7 @@ def train_model(
     device: str | torch.device | None = None,
     verbose: bool = True,
 ):
-    """Train a simple VAE/CVAE and return (model, result_dict)."""
+    """Train a CNN VAE/CVAE and return (model, result_dict)."""
     cfg = dict(DEFAULT_CONFIG)
     if config:
         cfg.update(config)
