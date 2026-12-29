@@ -1,0 +1,100 @@
+\documentclass[UTF8,a4paper,11pt,fontset=fandol]{ctexart}
+
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{array}
+\usepackage{hyperref}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!45!black,
+  urlcolor=blue!45!black,
+  citecolor=blue!45!black
+}
+\captionsetup{font=small,labelfont=bf}
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  breaklines=true,
+  frame=single,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  backgroundcolor=\color{gray!5},
+  rulecolor=\color{gray!40}
+}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\parskip}{0.3em}
+\setlength{\parindent}{2em}
+\setlength{\emergencystretch}{2em}
+
+% 页面样式：删除页眉，页码居中放在页面底部
+\pagestyle{plain}
+
+% 各级标题统一左对齐
+\ctexset{
+  section/format = {\raggedright\Large\bfseries},
+  subsection/format = {\raggedright\large\bfseries},
+  subsubsection/format = {\raggedright\normalsize\bfseries}
+}
+
+\title{实验报告标题}
+\author{姓名/学号}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+用一段话概括任务、实现方法、数据划分、关键结果（验证/测试准确率）、测试通过情况。
+\end{abstract}
+
+\newpage
+\tableofcontents
+\newpage
+
+\section{任务与完成情况}
+正文……
+
+\begin{table}[H]
+\centering
+\small
+\caption{要求与实现对应关系}
+\label{tab:requirements}
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.29\linewidth}>{\raggedright\arraybackslash}p{0.43\linewidth}>{\raggedright\arraybackslash}p{0.14\linewidth}}
+\toprule
+要求 & 实现/实验 & 报告位置 \\
+\midrule
+示例要求 & 示例实现 & 第 1 节 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{方法}
+\subsection{公式示例}
+\begin{equation}
+Z = A W + b, \qquad \frac{\partial J}{\partial W} = A^\top \frac{\partial J}{\partial Z}.
+\end{equation}
+
+\section{实验结果}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{results/figures/example.png}
+\caption{示例对比图}
+\label{fig:example}
+\end{figure}
+
+\section{结论与局限性}
+正文……
+
+\section{复现实验}
+\begin{lstlisting}[language=bash]
+python train.py --epochs 10
+\end{lstlisting}
+
+\end{document}

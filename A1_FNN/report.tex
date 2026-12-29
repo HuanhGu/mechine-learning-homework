@@ -43,13 +43,24 @@
   subsubsection/format = {\raggedright\normalsize\bfseries}
 }
 
-\title{A1：全连接神经网络 CIFAR-10 图像分类实验报告}
-\author{2026018033 肖勋鹏}
-\date{\today}
-
 \begin{document}
-\maketitle
 
+% 封面：标题、作者与日期紧密排列并整体居中，标题放大
+\thispagestyle{plain}
+\begingroup
+\setlength{\parskip}{0pt}
+\vspace*{\fill}
+{\centering
+{\fontsize{28}{34}\selectfont\bfseries
+A1：全连接神经网络\\[0.2em]
+CIFAR-10 图像分类实验报告\par}
+\vspace{5.0em}
+{\Large 2026018033\quad 肖勋鹏\par}
+\vspace{0.15em}
+{\Large 2026~年~12~月~27~日\par}
+\par}
+\vspace*{\fill}
+\endgroup
 
 \newpage
 \tableofcontents
@@ -57,7 +68,7 @@
 
 \section{任务与完成情况}
 
-本实验对应作业 A1（全连接网络，30 分）：使用 CIFAR-10 数据集训练全连接神经网络分类器，要求前馈、反馈、评估代码均用 NumPy 手写而非使用 PyTorch。表~\ref{tab:requirements} 给出了作业要求、附加题与项目实现及报告章节的对应关系。
+本实验使用 CIFAR-10 数据集训练全连接神经网络分类器，用 NumPy 手写了前馈、反馈、评估代码。表~\ref{tab:requirements} 给出了作业要求、附加题与项目实现及报告章节的对应关系。
 
 \begin{table}[H]
 \centering
